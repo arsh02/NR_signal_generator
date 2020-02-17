@@ -1,8 +1,8 @@
-*** Example netlist of inverter using ELDO macromodel
+*** Example netlist of NR_signal_generator using ELDO macromodel
 *** This file is parsed to find only the top-level subcircuit
 *** Top level subcircuit name is defined with the line below:
-*** Design cell name: inverter_example
+*** Design cell name: NR_signal_generator_example
 
-.SUBCKT inverter_example IN OUT
+.SUBCKT NR_signal_generator_example IN OUT
     INV0 IN OUT VHI=1 VLO=0 VTHI=0.5 VTLO=0.5 TPD=0.1n
 .ENDS

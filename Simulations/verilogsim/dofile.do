@@ -1,7 +1,7 @@
 add wave -position insertpoint  \
-sim/:tb_inverter:A \
-sim/:tb_inverter:initdone \
-sim/:tb_inverter:clock \
-sim/:tb_inverter:Z \
+sim/:tb_NR_signal_generator:A \
+sim/:tb_NR_signal_generator:initdone \
+sim/:tb_NR_signal_generator:clock \
+sim/:tb_NR_signal_generator:Z \
 
 run -all
