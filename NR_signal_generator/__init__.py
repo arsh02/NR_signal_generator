@@ -249,23 +249,15 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             slength.append(slen)
             #NFFT=np.zeros(BW.size)
 
-     
-        #LCM=int(1)
-        #for i in range(0,N_BW):
-        #    up=self.NRparameters(0,BW_vect_abs[i])
-        #    NFFT[i]=int(up["NFFT"])
-        #    LCM=np.lcm(LCM,int(up["NFFT"]))
+ 
         # get integer proportional to overall sampling rate
         NFFT_tot_min=0
-        #a=np.array_split(NFFT,len(NFFT))
+        
         a=np.array_split(Fss,len(Fss))
         a=np.concatenate(a,axis=0)
         for i in range(0,len(Fss)):
             NFFT_tot_min+=max(a[i])
-        #a=np.array_split(NFFT,len(NFFT))
-        #a=np.concatenate(a,axis=0)
-        #a=np.array(np.meshgrid([i for i in a]))#.T.reshape(-1,len(NFFT))
-        #NFFT_tot_min=max(a)
+        
         NFFT_tot=tot_osr*LCM*np.ceil(NFFT_tot_min/LCM)
         # calculate individual oversampling ratios
 
@@ -273,7 +265,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         Fss=Fss[Fss!=0]
         osr=NFFT_tot*np.ones_like(Fss)/Fss
         max_len=[]
-        #neg=0
+        
         ind=0
         for i in range(0,N_BW):
             if BW[i]>0:
@@ -282,11 +274,8 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                     sub_len.append(osr[ind]*slength[i][j])
                     ind+=1
                 max_len.append(sum(sub_len))
-            #else:
-            #    neg=neg+1
+           
         max_len=max(max_len)
-        #up=self.NRparameters(BWP[0][0][0],BW_vect_abs[0],osr[0][0])
-        #N_ofdm1=np.ceil(NOFDMsym/7)
         slength=max_len
         Fs=maxsf*min(osr)
         smatrix=np.zeros((int(slength+self.fil_len*max(osr)),int(N_BW)),complex)
@@ -405,9 +394,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         except:
             raise Exception("Width of selected BWP is too big for selected mu")
         
-        #xnew=np.linspace(min(x), max(x), num=100, endpoint=True)
-        #plt.plot(x,y,'o', xnew, p(xnew))
-        #plt.show()
+
         
         return RB
  
@@ -421,7 +408,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         
 
         RB=self.spline_inter(mu,BW)
-        #RB2=int(np.floor(BW/(SCS*12)))
+        
         if BW<min_BW:
             raise Exception("Width of selected BWP is too small for selected mu")
             return None
@@ -435,7 +422,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         Ncp2 = 144*k*(1/(2**mu))    # length of cyclic prefixes else
         Nofdm1 = NFFT+Ncp1  # length of OFDM symbol 0
         Nofdm2 = NFFT+Ncp2  # length of OFDM symbols 1-6
-        #Nslot = 2*Nofdm1+12*Nofdm2  # slot length
+     
 
         if len(arg)<1:
             osr=1
@@ -472,11 +459,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         "Nsc":RB*12, # number of occupied subcarriers
         "Lroll":Lroll
         }
-        # calculate extremities of EVM window
-        #excl=up["Ncp2"]-up["W"] # number of CP samples not included in W
-        #up["n_l"]=up["W"]+excl/2 # start for EVMl
-        #up["n_h"]=excl/2 # start for EVMh
-        #up["n_b"]=int(round(up["Ncp2"]/2)) # start for EVMb ("best EVM")
+        
         return up
         
     def genPSS(self,N_ID_2):
@@ -649,22 +632,8 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             if cnstl ==[]:
                 cnstl_of_carrier.append([])
                 vector.append([])
-            #Nsc,N_symb=cnstl.shape # get some info from constellation matrix dimensions
-            ## determine system bandwidth from number of subcarriers
-            #if Nsc==72:
-            #     BW = 1.4e6;
-            #elif  Nsc==180:
-            #    BW = 3e6
-            #elif  Nsc== 300:
-            #    BW = 5e6
-            #elif  Nsc== 600:
-            #    BW = 10e6
-            #elif  Nsc== 900:
-            #    BW = 15e6
-            #elif  Nsc== 1200:
-            #    BW = 20e6
-            #else:
-            #    return [], []
+            
+            
             mu=BWP[n][0]
             dl=self.NRparameters(mu,BW) # get NR parameters
             N_ID_1 = 0 # physical-layer cell-identity group
@@ -686,14 +655,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 if l%14==2 :
                     DataSymbols_nnorm[k,l]=0
 
-            #v_shift=N_ID_cell%6
-            #m=np.arange(0,2*dl["RB"])
-            #for l in np.arange(0,N_symb):
-            #    if l%7==0 or l%7==4:
-            #        v=3*((l%7)!=0)
-            #        k=6*m+(v+v_shift)%6
-            #        DataSymbols_nnorm[k,l] = 0
-        
+                    
             # set PSS symbols to zero
             #if n==0:
             l=min([Nsymb,4])-1 # if signal shorter that 4 symbols --> anticipate PSS!
@@ -702,9 +664,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             last=int(k[-1])
             DataSymbols_nnorm[first:last+1,l]=0
             
-            #l = min(N_symb, 7)  
-            #k= np.arange(0,72) - 31 + int(dl["Nsc"]/2) - 5
-            #DataSymbols_nnorm[k, int(l-1)] = 0
+
 
             # vectorize constellations
             DataSymbols_vect = np.reshape(DataSymbols_nnorm,(DataSymbols_nnorm.size),order="F" );
@@ -753,9 +713,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 test=np.array(points)-DataSymbols_nzero[j]
                 index = np.argmin(np.abs(np.array(points)-DataSymbols_nzero[j]))
                 bit_vect.extend(points_as_bits[index])
-                #if np.abs(np.real(d)-np.real(DataSymbols_nzero[j]))<0.06 and  np.abs(np.imag(d)-np.imag(DataSymbols_nzero[j]))<0.06:
-                #    bit_vect.extend(bits)
-                #    break
+                
 
             cnstl_of_carrier.append(DataSymbols_nzero)
             vector.append(np.array(bit_vect))
@@ -796,8 +754,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 r_DMRS=self.genDMRS(N_ID_cell,NsymbInGrid,(stop-start)/12) # DeModulation Reference Signals
                 
                 # map DMRS
-                #v_shift=N_ID_cell%6
-           
+
                 k=np.arange(start,stop,2)
             
                 for l in range(0,int(NsymbInGrid)):
@@ -879,19 +836,12 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
             sum_vector=sum_matrix.sum(axis=0) # sum each column of the matrix
             raw_vector=sum_vector[int(2*dl["NFFT"]):int(2*dl["NFFT"]+Nsamples)] # discard tails of SC-FDMA vector
-            #signal.append(raw_vector)
-            #REs.append(RE)
-            #raw_vector=np.concatenate(signal)
-            # apply BB filter (if activated)
-            #if self.fil=="off":
+            
             final_vector=raw_vector
-            #else:
-            #    final_vector=self.NRfilter(mu,raw_vector,BW,osr[n])
-            #    #final_vector=self.RRCfilter(mu,raw_vector,BW,osr[n])
-
+           
             #s=self.normalize(final_vector,"max",1) # normalize output signal to 1
             s=final_vector
-            #s[:]=1
+
             signal.append(s)
             REs.append(RE)
         out={
@@ -929,8 +879,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
     def NRfilter(self,Fs,raw_vector,BW,*arg):
         # get sampling frequency
-        #up=self.NRparameters(mu,BW,osr)
-        #Fs=up["Fs"]
+
         Fs=int(Fs)
         if len(arg)<1:
             osr=1
@@ -940,8 +889,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         fac=1
         #fac=BW/150e6
         order=self.fil_len*np.ceil(osr*fac) # filter order
-        #order=70*3
-        #dF=600e3*BW/20e6  # half width of transition bandwidth
+
         dF=0
         for mu in range(0,5):
             try:
@@ -951,11 +899,11 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             except:
                 continue
         dF=(BW-dF)*0.5
-        #Fc=(up["RB"]*12*15e3*2**mu)*0.5
+        
         Fc=BW/2 # center of transition bandwidth
         t_vect=np.arange(0,len(raw_vector))/Fs
         # filter NR signal with circular convolution
-        #b=sig.remez(int(order+1),[0,BW,(Fs/2-BW),0.5*Fs],[1,0],Hz=int(Fs)) 
+
         b=sig.remez(int(order+1),[0,Fc-dF,Fc+dF,0.5*Fs],[1,0],Hz=int(Fs)) 
         #plt.figure()
         #plt.plot(b)
@@ -967,125 +915,15 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         #ax.set_xlim(0, 0.5*Fs)
         #plt.show()
         bb=b
-        #while len(bb)<len(raw_vector):
-        #   bb=np.concatenate((bb,b))
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
         #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
-        s_fil=np.convolve(raw_vector.reshape((-1,1))[:,0],bb,mode='full').reshape((-1,1))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
-        #s_fil=s_fil[0::2,0].reshape((-1,1))
+        s_fil=np.convolve(raw_vector.reshape((-1,1))[:,0],bb,mode='full').reshape((-1,1))
+
         # compensate group delay (order/2)
         s_out=np.concatenate((s_fil[int(order/2):],s_fil[0:int(order/2)]))
         #s_out=s_fil
         return s_out[:,0]
         
-    def RRCfilter(self,mu,raw_vector, BW,osr):
-        # get sampling frequency
-        up=self.NRparameters(mu,BW,osr)
-        Fs=up["Fs"]
-        # select filter parameters
-        order=500*osr # filter order
-        N=order+1
-        alpha=0.5
-
-        """
-        Generates a root raised cosine (RRC) filter (FIR) impulse response.
-        Parameters
-        ----------
-        N : int
-            Length of the filter in samples.
-        alpha : float
-            Roll off factor (Valid values are [0, 1]).
-        Ts : float
-            Symbol period in seconds.
-        Fs : float
-            Sampling Rate in Hz.
-        Returns
-        ---------
-        time_idx : 1-D ndarray of floats
-            Array containing the time indices, in seconds, for
-            the impulse response.
-        h_rrc : 1-D ndarray of floats
-            Impulse response of the root raised cosine filter.
-        """
-
-
-        T_delta = 1/float(Fs)
-        time_idx = ((np.arange(N)-N/2))*T_delta
-        sample_num = np.arange(N, dtype=int)
-        h_rrc = np.zeros(int(N), dtype=float)
-        Ts=1
-        #Ts=(0.5/7*10e-3)
-        for x in sample_num:
-            #t=(x-N/2)
-            t = (x-N/2)*T_delta
-            if t == 0.0:
-                h_rrc[x] = (1.0 - alpha + (4*alpha/np.pi))
-            elif alpha != 0 and (t == Ts/(4*alpha) or  t == -Ts/(4*alpha)) :
-                h_rrc[x] = ((alpha/np.sqrt(2))*(((1+2/np.pi)* \
-                        (np.sin(np.pi/(4*alpha)))) + ((1-2/np.pi)*(np.cos(np.pi/(4*alpha))))))
-            else:
-                h_rrc[x] =((np.sin(np.pi*t*(1-alpha)) +  \
-                        4*alpha*(t)*np.cos(np.pi*t*(1+alpha)))/ \
-                        (np.pi*t*(1-(4*alpha*t)*(4*alpha*t))))
-        h_rrc=h_rrc/np.sqrt(sum(h_rrc**2))
-        h_rrc=np.fft.fft(h_rrc)
-        #bb=np.pad(h_rrc,(0,len(raw_vector)-len(h_rrc)),constant_values=0)
-        bb=h_rrc
-        # Different implementation of same filter
-
-        Tsample =1/Fs #(0.5/7*10e-3)/up["NFFT"] # sampling period, should at least twice the rate of the symbol
-
-        
-        Tsymbol = osr * Tsample # pulse duration should be at least 2 * Ts
-        span = 70 # number of symbols to span, must be even
-        n = int(span*osr) # length of the filter = samples per symbol * symbol span
-
-        # t_step must be from -span/2 to +span/2 symbols.
-        # each symbol has "sps" number of samples per second. 
-        #t_step = Tsample * np.linspace(-n/2,n/2,n+1) # n+1 to include 0 time
-            #t_step = np.linspace(-n/2,n/2,n+1)/osr
-            #BW = (1 + alpha) / Tsymbol
-            #a = np.zeros_like(t_step)
-
-            #for item in list(enumerate(t_step)):
-            #   i,t = item
-            #   # t is n*Ts
-            #   if np.abs(np.abs(4.0*alpha*t)-1) < np.sqrt(10e-16):
-            #       a[i] = 1/(2*np.pi*osr)*(np.pi*(alpha+1)*np.sin(np.pi*(alpha+1)/(4*alpha))-4*alpha*np.sin(np.pi*(alpha-1)/(4*alpha))+np.pi*(alpha-1)*np.cos(np.pi*(alpha-1)/(4*alpha)))
-            #   elif t == 0:
-            #       a[i] = -1/(np.pi*osr)*(np.pi*(alpha-1)-4*alpha)
-
-            #   else:
-            #       a[i] =  -4*alpha/osr*(np.cos((1+alpha)*np.pi*t)+np.sin((1-alpha)*np.pi*t)/(4*alpha*t))/(np.pi*((4*alpha*t)**2-1))
-
-            #a=a/np.sqrt(sum(a**2))
-            #bb=a
-        #for item in list(enumerate(t_step)):
-        #   i,t = item
-        #   # t is n*Ts
-        #   if (1-(2.0*alpha*t/Tsymbol)**2) == 0:
-        #       a[i] = np.pi/4 * np.sinc(t/Tsymbol)
-        #   elif t == 0:
-        #       a[i] = np.cos(alpha * np.pi * t / Tsymbol)/ (1-(2.0*alpha*t/Tsymbol)**2)
-            
-
-        #   else:
-        #       numerator = np.sinc( np.pi * t/Tsymbol )*np.cos( np.pi*alpha*t/Tsymbol )
-        #       denominator = (1.0 - (2.0*alpha*t/Tsymbol)**2)
-        #       a[i] =  numerator / denominator
-        
-        #a=a/np.sqrt(sum(a**2))
-        #bb=np.pad(a,(0,len(raw_vector)-len(a)),constant_values=0)
-
-
-
-        #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
-        s_fil=np.convolve(raw_vector,bb[0:len(raw_vector)],mode='same') 
-        
-        # compensate group delay (order/2)
-        s_out=np.concatenate((s_fil[int(order/2):],s_fil[0:int(order/2)]))
-        
-        return s_out
 
 
     
@@ -1096,7 +934,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         equalize=self.equalizer
         cnstl_of_carrier=[]
         #if self.fil=="on":
-        #    sign=self.RRCfilter(mu,sign,BW,osr[n])
+ 
         #    #sign=self.NRfilter(sign,BW,osr)
         for n in range(0,len(BWP)):
             mu=BWP[n][0]
@@ -1111,17 +949,8 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             sign=s[end_of_prev_sig:end_of_prev_sig+N_sampl]
             end_of_prev_sig=end_of_prev_sig+N_sampl
             #if self.fil=="on":
-            #    #sign=self.RRCfilter(mu,sign,BW,osr[n])
             #    sign=self.NRfilter(mu,sign,BW,osr[n])
-            #N_sampl=len(sign) # total number of signal samples
             N_slots=np.floor(N_symb_TOT/14) # number of slots (integer)
-            #rem_sampl=N_sampl-N_slots*dl["Nslot"] # remaining samples at signal tail
-            #N_symb=np.floor(rem_sampl/dl["Nofdm1"]) # number of OFDM symbols at signal tail
-            #if N_symb >0: # if at least one OFDM symbol, check for the next ones
-            #    N_symb=1+np.floor((rem_sampl-dl["Nofdm1"])/dl["Nofdm2"])
-            #N_symb_TOT=14*N_slots+N_symb # total number of OFDM symbols (whole signal)
-
-            #N_RB_maxDL=110 # largest downlink bandwidth (in Resource Blocks)
             N_ID_1=0    # physical-layer cell-identity group
             N_ID_2=0    # physical-layer identity within the group
             N_ID_cell=3*N_ID_1+N_ID_2 # cell identity
@@ -1149,7 +978,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
             # circularly shift input vector so that PSS location becomes "as expected"
             invect_aligned = np.roll(sign,int(xcmax_id-xcmax)-1)
-            #invect_aligned[:]=1
+
             # calculate shift of FFT window from "nominal" position (i.e. when CP is
             # completely discarded)
             #invect_aligned[:]=1
@@ -1168,17 +997,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 else:
                     i1 = dl["Nofdm1"]*cp1 + dl["Nofdm2"]*cp2 + dl["Ncp2"] + FFTw_shift_2 + 1
                     i2 = dl["Nofdm1"]*cp1 + dl["Nofdm2"]*cp2 + dl["Ncp2"] + FFTw_shift_2 + dl["NFFT"]
-                # calculate slot and symbol indexes of current OFDM symbol
-                #slot=np.floor(index/7)
-                #symbol=index % 7
-                ## calculate start & end indexes of FFT window
-                #if symbol==0:
-                #    i1 = slot*dl["Nslot"] + dl["Ncp1"] + FFTw_shift_1 + 1
-                #    i2 = slot*dl["Nslot"] + dl["Ncp1"] + FFTw_shift_1 + dl["NFFT"]
-                #else:
-                #    i1 = slot*dl["Nslot"] + dl["Nofdm1"] + (symbol-1)*dl["Nofdm2"] + dl["Ncp2"] + FFTw_shift_2 + 1
-                #    i2 = slot*dl["Nslot"] + dl["Nofdm1"] + (symbol-1)*dl["Nofdm2"] + dl["Ncp2"] + FFTw_shift_2 + dl["NFFT"]
-                # copy FFT window to symbol matrix
                 OFDMmatrix[:, index] = invect_aligned[int(i1-1):int(i2)]
 
             # calculate compensation factor, due to shift of FFT window from "nominal"
@@ -1221,17 +1039,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
                         RE_id[k,i*symb_in_frame+l]=r_DMRS[:,l]
                
-            #r_DMRS = self.genDMRS( N_ID_cell,int(N_symb_TOT));
-            #RE_id = np.ones((RE.shape),complex);
-            #v_shift = N_ID_cell% 6
-            #m = np.arange(0,int(2*dl["RB"]))
-            #mp = m + N_RB_maxDL - dl["RB"]
-
-            #for l in range(0,int(N_symb_TOT)):
-            #    if l% 7 == 0 or l% 7 == 4:
-            #        v = 3 * ((l% 7) !=0)
-            #        k = 6*m + (v+v_shift)% 6
-            #        RE_id[k,l] = r_DMRS[mp,l]
             d_PSS=self.genPSS(N_ID_2) # PRIMARY SYNCHRONIZATION SIGNAL
             #if n==0:
             l=min([NsymbInGrid,4])-1 # if signal shorter that 4 symbols --> anticipate PSS!
@@ -1240,14 +1047,9 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             last=int(k[-1])
             RE_id[first:last+1,i*symb_in_frame+l]=np.concatenate((np.zeros(56),d_PSS,np.zeros(57))) # set  edge subcarriers to 0
 
-            #l = min(N_symb_TOT, 7) # if signal shorter that 1 slot --> anticipate PSS!
-            #k_PSS = np.arange(0,72) - 31 + int(dl["Nsc"]/2) - 5
-            #RE_id[k_PSS,int(l-1)] = np.concatenate((np.zeros(5),d_PSS,np.zeros(5))) # set 5+5 edge subcarriers to 0
-
             # calculate the complex ratios of the post-FFT acquired signal "RE" and the
             # post-FFT ideal signal "RE_id", for each reference symbol
             complex_ratios = np.divide(RE, RE_id)
-            #test=np.argwhere(RE_id==0)
             a = np.absolute(complex_ratios)
             phi = np.angle(complex_ratios)
             #  unwrap phase of complex ratios at symbol #0 of each slot
@@ -1260,21 +1062,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                     if np.absolute(delta_phi) >= np.pi:
                         phi[k,l[i:]] = phi[k,l[i:]] - 2*np.pi*np.sign(delta_phi)
 
-
-
-            #l = np.arange(0,N_symb_TOT,7,dtype=int) 
-            #for k in (6*m + v_shift):
-            #    for i in  np.arange(1,l.size):
-            #        delta_phi = phi[k,int(l[i])] - phi[k,int(l[i-1])]
-            #        if np.absolute(delta_phi) >= np.pi:
-            #            phi[k,l[i:]] = phi[k,l[i:]] - 2*np.pi*np.sign(delta_phi)
-            ## unwrap phase of complex ratios at symbol #4 of each slot
-            #l = np.arange(4,N_symb_TOT,7,dtype=int)
-            #for k in (6*m + (3+v_shift)%6):
-            #    for i in np.arange(1,l.size):
-            #        delta_phi = phi[k,l[i]] - phi[k,l[i-1]]
-            #        if np.absolute(delta_phi) >= np.pi:
-            #            phi[k,l[i:]] = phi[k,l[i:]] - 2*np.pi*np.sign(delta_phi)
 
             # perform time averaging at each reference signal subcarrier of the complex
             # ratios (in TS 36.104 the time-averaging length is 10 subframes, here for
@@ -1291,16 +1078,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 a_avg[int(k)] = np.mean(a[int(k),l])
                 phi_avg[int(k)] = np.mean(phi[int(k),l])
 
-            #l = np.arange(0,N_symb_TOT,7,dtype=int)
-
-            #for k in (6*m + v_shift):
-            #    test=a[int(k),l]
-            #    a_avg[int(k)] = np.mean(a[int(k),l])
-            #    phi_avg[int(k)] = np.mean(phi[int(k),l])
-            #l = np.arange(4,N_symb_TOT,7,dtype=int)
-            #for k in (6*m + (3+v_shift)%6):
-            #    a_avg[int(k)] = np.mean(a[int(k),l])
-            #    phi_avg[int(k)] = np.mean(phi[int(k),l])
 
             # the equalizer coefficients for amplitude and phase "a_coeff" and
             # "phi_coeff" at the reference signal subcarriers are obtained by computing
@@ -1311,11 +1088,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             phi_coeff = np.zeros((int(dl["Nsc"])))
             k_PSS=np.arange(0,240)- np.ceil(240/2) + dl["Nsc"]/2
             k=np.arange(start,stop,2)
-            #if N_symb_TOT < 5 : # no CRS transmitted on subcarriers 3, 9, 15, ...
-            #    k = 6*m + v_shift
-            #else:
-            #    m = np.arange(0,4*dl["RB"])
-            #    k = 3*m + v_shift
         
             if N_symb_TOT == 3: # exclude 5+5 null reference subcarriers around the PSS
                 for i in np.concatenate((range(0,56),range(182,239))):
@@ -1330,9 +1102,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 a_coeff[k[int(i-1)]] = np.dot(m_avg_imp_resp , a_avg[k[int(i-np.floor(m_avg_w_length/2)-1):int(i+np.floor(m_avg_w_length/2))]])
                 phi_coeff[k[int(i-1)]] = np.dot(m_avg_imp_resp , phi_avg[k[int(i-np.floor(m_avg_w_length/2)-1):int(i+np.floor(m_avg_w_length/2))]])
         
-            #test= a_coeff[k]
-            #test1=(k+1)
-            # perform linear interpolation to compute coefficients for each subcarrier
+             # perform linear interpolation to compute coefficients for each subcarrier
             a_coeff = np.interp(np.arange(1,dl["Nsc"]+1), k+1, a_coeff[k] )
             phi_coeff = np.interp(np.arange(1,dl["Nsc"]+1), k+1, phi_coeff[k] )
 
@@ -1354,21 +1124,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         
 
         Nsc,N_symb=cnstl.shape # get some info from constellation matrix dimensions
-        ## determine system bandwidth from number of subcarriers
-        #if Nsc==72:
-        #     BW = 1.4e6;
-        #elif  Nsc==180:
-        #    BW = 3e6
-        #elif  Nsc== 300:
-        #    BW = 5e6
-        #elif  Nsc== 600:
-        #    BW = 10e6
-        #elif  Nsc== 900:
-        #    BW = 15e6
-        #elif  Nsc== 1200:
-        #    BW = 20e6
-        #else:
-        #    return 0,0
         mu=BWP[0]
         if dem==[]:
             return 0,0
@@ -1395,14 +1150,6 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             if l%14==2 :
                 rxDataSymbols_nnorm[k,l]=0
                 refDataSymbols_nnorm[k,l]=0
-        #v_shift=N_ID_cell%6
-        #m=np.arange(0,2*dl["RB"])
-        #for l in np.arange(0,N_symb):
-        #    if l%7==0 or l%7==4:
-        #        v=3*((l%7)!=0)
-        #        k=6*m+(v+v_shift)%6
-        #        rxDataSymbols_nnorm[k,l] = 0
-        #        refDataSymbols_nnorm[k,l] = 0
         
         # set PSS symbols to zero
         l=min([N_symb,4])-1 # if signal shorter that 4 symbols --> anticipate PSS!
@@ -1411,28 +1158,12 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         last=int(k[-1])
         rxDataSymbols_nnorm[first:last+1,l]=0
         refDataSymbols_nnorm[first:last+1,l]=0
-        #l = min(N_symb, 7)  
-        #k= np.arange(0,72) - 31 + int(dl["Nsc"]/2) - 5
-        #rxDataSymbols_nnorm[k, int(l-1)] = 0
-        #refDataSymbols_nnorm[k, int(l-1)] = 0
-        # set non-equalized symbols to zero
-        #if N_symb < 5:
-        #    rxDataSymbols_nnorm[-5:,:] = 0
-        #    refDataSymbols_nnorm[-5:,:] = 0
-            
-        #else:
-        #    rxDataSymbols_nnorm[-2:,:] = 0
-        #    refDataSymbols_nnorm[-2:,:] = 0
 
         # vectorize constellations
         rxDataSymbols_vect = np.reshape(rxDataSymbols_nnorm,(rxDataSymbols_nnorm.size),order="F" );
         refDataSymbols_vect = np.reshape(refDataSymbols_nnorm,(refDataSymbols_nnorm.size),order="F" );
 
-        #test=np.argwhere(refDataSymbols_vect)
         # keep only non-zero symbols
-        #for i in range(0,len(rxDataSymbols_vect)):
-        #   if np.abs(rxDataSymbols_vect[i])<10e-12:
-        #       rxDataSymbols_vect[i]=0
         rxDataSymbols_nzero = rxDataSymbols_vect[np.argwhere(rxDataSymbols_vect)]
         refDataSymbols_nzero = refDataSymbols_vect[np.argwhere(refDataSymbols_vect)]
         # normalize constellation powers
@@ -1451,26 +1182,20 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         pad=np.zeros(np.shape(received),complex)
         pad[:np.shape(reference)[0],:np.shape(reference)[1]]=reference
         reference=pad
-        #for i in range(0,len(received)-len(reference)):
-        #    reference=np.concatenate((reference, np.array([[0]],complex)))
         
         # Do not take zeros into account
         #received=np.delete(received,range(len(reference),len(received)))
 
 
         #Shape the vectors: time is row observation is column
-        #if received.shape[0]<received.shape[1]:
-        #    received=np.transpose(received)
         reference.shape=(-1,1)
         received.shape=(-1,1)
 
         #RMS for Scaling
         rmsref=np.std(reference)
         rmsreceived=np.std(received)
-        #EVM=(np.mean(np.mean(np.abs(received-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))**(1/2)
         EVM=(np.mean(np.mean(np.abs(received-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))**(1/2)
-        #EVM=10*np.log10(np.mean(np.mean(np.abs(received/rmsreceived*rmsref-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))
-# Copied part ends
+
         
         return EVM, rxDataSymbols
         
@@ -1503,8 +1228,8 @@ def plot_PSD(x,a,*arg):
         BW=x.BW
     
 
-    #s=x.RRCfilter(s,BW,x.osr)
-    #s=x.NRfilter(s,BW,x.osr)
+
+    #s=x.NRfilter(Fs,s,BW,x.osr)
     Lsegm_perc = 10
     Fs_given = 0
     plot_color = 'k'
@@ -1552,7 +1277,6 @@ def plot_PSD2(x,a,*arg):
         
     
 
-    #s=x.RRCfilter(s,BW,x.osr)
     #s=x.NRfilter(s,BW,x.osr)
     Lsegm_perc = 10
     Fs_given = 0
@@ -1618,28 +1342,21 @@ if __name__=="__main__":
     length=1024
     #method="multi"
     #method="single"
-    rs=100e6
-    #BW=np.ones(5)*1.4e6  # vector of carrier bandwidths (1.4, 3, 5, 10, 15, or 20 MHz)
-    #BW=np.array([3.6e6,20e6])
     #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
     BWP=np.array([[[4,7,0,1]]])
     BW=np.array([200e6])
     mu=[0,0]
-    #BW=10e6
     #QAM="16QAM"
     QAM="64QAM"
     #QAM="256QAM"
     #QAM="4QAM"
     #QAM="BPSK" # Not for downlink
-    M=16
-    nsc=72
-    k=int(np.log2(M))
     #bits=np.array([0,0,0,1]*3816)
 
     #bits=np.array(list(bits)*(int(240/4))) # same as ones in matlab nsymb 2 16qam
     #bits=np.array(list(bits)*(int(6000)))
-    #bits=np.random.randint(2,size=1028*2) #Naymb=2
-    bits=np.random.randint(2,size=1710*6)  #Nsymb=7
+    #bits=np.random.randint(2,size=1028*2) 
+    bits=np.random.randint(2,size=1710*6)  
     bits2=np.random.randint(2,size=4752*6)
     bits3=np.random.randint(2,size=3738*6)
     #bits=np.random.randint(2,size=1710*4) 
@@ -1647,17 +1364,8 @@ if __name__=="__main__":
     multi_bits =np.array([[bits2]])
     #multi_bits[0]=[]
     osr=1
-    #Nsymb=10  
-    testvar=0
     if not hasattr(BW,"__len__") :
         a=5
-        #test=NR(BW,BWP,osr,Nsymb,QAM,bits)
-        #print(test.EVM)
-        #plt.figure()
-        #plt.plot(test.rxDataSymbols.real,test.rxDataSymbols.imag,'o')
-        #plt.show(block=False)
-        #a=plot_PSD(test,100)
-        #plt.show()
     elif  hasattr(BW,"__len__") :
         test=NR(BW,BWP,osr,QAM,multi_bits)
         a=np.transpose(np.vstack((test.s_struct["s"][:,0],test.s_struct["s"][:,1])))
