@@ -52,7 +52,7 @@ class NR(): #rtl,eldo,thesdk
             self.osr=osr #integer oversampling ratio
             self.fil="on"
             self.BWP=BWP
-            self.fil_len=200
+            self.fil_len=100
             self.equalizer="on"
             self.qam_type=qam_type #constellation type ('16QAM' or '64QAM')
             self.cnstl, self.gen_bits=self.genMultiQAM(self.BW, self.BWP, self.qam_type,self.bits)
@@ -124,7 +124,7 @@ class NR(): #rtl,eldo,thesdk
 
                 v_filt=v_mixed
                 if self.fil=='on': 
-                    v_filt=self.NRfilter(Fs,v_mixed,BWi)
+                    v_filt=self.NRfilter(Fs,v_mixed,BWi,max(osr))
 
                 a=self.demNRdownlink(v_filt,BWi,BWP[i],osr)
                 cnstl.append(a)
@@ -210,50 +210,76 @@ class NR(): #rtl,eldo,thesdk
         # calculate individual oversampling ratios
 
         Fss=np.concatenate(a,axis=0)
+        Fss=Fss[Fss!=0]
         osr=NFFT_tot*np.ones_like(Fss)/Fss
         max_len=[]
+        #neg=0
+        ind=0
         for i in range(0,N_BW):
             if BW[i]>0:
                 sub_len=[]
                 for j in range(0,len(BWP[i])):
-                    sub_len.append(osr[i+j]*slength[i][j])
+                    sub_len.append(osr[ind]*slength[i][j])
+                    ind+=1
                 max_len.append(sum(sub_len))
+            #else:
+            #    neg=neg+1
         max_len=max(max_len)
         #up=self.NRparameters(BWP[0][0][0],BW_vect_abs[0],osr[0][0])
         #N_ofdm1=np.ceil(NOFDMsym/7)
         slength=max_len
         Fs=maxsf*min(osr)
-        smatrix=np.zeros((int(slength)+self.fil_len,int(N_BW)),complex)
+        smatrix=np.zeros((int(slength+self.fil_len*max(osr)),int(N_BW)),complex)
         cnstlmatrix=[]
         # generate carriers
+        osr_ind=0
         for i in range(0,N_BW):
             BWi=BW[i]
             if BWi>0:
                 sub_cnstlmatrix=[]
                 sub_smatrix=np.zeros((int(slength),1),complex)
-                out=self.genNRdownlink(BWi,BWP[i],osr[i:int(i+len(BWP[i]))],cnstl[i])
+                out=self.genNRdownlink(BWi,BWP[i],osr[osr_ind:int(osr_ind+len(BWP[i]))],cnstl[i])
                 cnstlmatrix.append(out["cnstl"])
                 s=np.concatenate(out["s"])
                 self.testvar=s
                 if self.fil=='on': 
-                    s=self.NRfilter(Fs,s,BWi)
+                    s=np.pad(s,(0,(int(slength)-len(s))),constant_values=0) 
+                    s=self.NRfilter(Fs,s,BWi,max(osr[osr_ind:int(osr_ind+len(BWP[i]))]))
                 smatrix[0:len(s),i]=self.normalize(s,"max",1)
+                #smatrix[0:len(s),i]=s
+                osr_ind=int(osr_ind+len(BWP[i]))
             else:
                 cnstlmatrix.append([])
-        s_raw=np.zeros(int(slength)+self.fil_len,complex)
+ 
+        s_raw=np.zeros(int(slength+self.fil_len*max(osr)),complex)
         BWtot=np.sum(BW_vect_abs) # get total bandwidth (in Hz)
 
         # mix carriers to proper frequency offset
         f_off=np.zeros(N_BW)
-        t_vect=np.arange(0,slength+self.fil_len)/Fs
-
+        t_vect=np.arange(0,slength+self.fil_len*max(osr))/Fs
+        plt.figure()
         for i in range(0,N_BW):
             BWi=BW[i]
+            
             if BWi>0:
                 f_off[i]=np.sum(BW_vect_abs[0:i])+BWi/2-BWtot/2
+                test=smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
                 s_raw=s_raw+smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
 
-
+                fig=plot_PSD2(test,100,Fs)
+        plt.grid()
+        plt.title("Carriers separately")
+        plt.show()
+        #plt.figure()
+        #fig=plot_PSD2(s_raw[:int(len(s_raw)/2)],100,Fs)
+        #plt.grid()
+        #plt.title("First frame")
+        #plt.show()
+        #plt.figure()
+        #fig=plot_PSD2(s_raw[int(len(s_raw)/2):],100,Fs)
+        #plt.grid()
+        #plt.title("Second frame")
+        #plt.show()
         s=self.normalize(s_raw,"max",1) # normalize final signal to 1
         #s=s_raw
         output_format=np.transpose(np.vstack((t_vect, np.real(s),np.imag(s))))
@@ -332,13 +358,13 @@ class NR(): #rtl,eldo,thesdk
         SCS=2**mu*15e3
         
         min_BW=20*SCS*12
-        if BW<min_BW:
-            raise Exception("Width of selected BWP is too small for selected mu")
-            return None
+        
 
         RB=self.spline_inter(mu,BW)
         #RB2=int(np.floor(BW/(SCS*12)))
-        
+        if BW<min_BW:
+            raise Exception("Width of selected BWP is too small for selected mu")
+            return None
         NFFT = 2**np.ceil(np.log2(RB*12/0.85))    # FFT size
         NFFT=max(128,NFFT)
         Tc=1/(15e3*2**mu*NFFT)
@@ -473,7 +499,8 @@ class NR(): #rtl,eldo,thesdk
         start=int(np.floor(dl["RB"]*BWP[2])*12)
         stop=int(np.ceil(dl["RB"]*BWP[3])*12)
         
-        
+        RE[:start,:]=0
+        RE[stop:,:]=0
             
         # set DMRS symbols to zero
         k=np.arange(start,stop,2)
@@ -496,6 +523,9 @@ class NR(): #rtl,eldo,thesdk
         Ncnstl=len(unusedOFDM)
         if qam_type=="16QAM":
             M=16
+            if  len(bits)>np.log2(M)*Ncnstl:
+                 raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
+
             if  len(bits)!=np.log2(M)*Ncnstl:
                 bits=np.pad(bits,(0,int(np.log2(M)*Ncnstl-len(bits))),constant_values=0) 
             for i in range(0,int(len(bits)/np.log2(M))):
@@ -505,32 +535,44 @@ class NR(): #rtl,eldo,thesdk
 
         elif qam_type=="4QAM":
             M=4
-            if  len(bits)%np.log2(M)!=0:
-                bits=np.pad(bits,(0,int(np.ceil(len(bits)/np.log2(M))*np.log2(M)-len(bits))),constant_values=0) 
-            for i in range(0,int(len(bits)/np.log2(M))):
-                d=1/np.sqrt(2)*((1-2*bits[2*i])+1j*(1-2*bits[2*i+1]))
-                qam=np.append(qam,d)
+            if  len(bits)>np.log2(M)*Ncnstl:
+                raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
+            else:
+                if  len(bits)!=np.log2(M)*Ncnstl:
+                    bits=np.pad(bits,(0,int(np.log2(M)*Ncnstl-len(bits))),constant_values=0)
+                for i in range(0,int(len(bits)/np.log2(M))):
+                    d=1/np.sqrt(2)*((1-2*bits[2*i])+1j*(1-2*bits[2*i+1]))
+                    qam=np.append(qam,d)
 
         elif qam_type=="BPSK":
             M=2
-            if  len(bits)%np.log2(M)!=0:
-                bits=np.pad(bits,(0,int(np.ceil(len(bits)/np.log2(M))*np.log2(M)-len(bits))),constant_values=0) 
+            if  len(bits)>np.log2(M)*Ncnstl:
+                raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
+
+            if  len(bits)!=np.log2(M)*Ncnstl:
+                bits=np.pad(bits,(0,int(np.log2(M)*Ncnstl-len(bits))),constant_values=0) 
             for i in range(0,int(len(bits)/np.log2(M))):
                 d=1/np.sqrt(2)*((1-2*bits[i])+1j*(1-2*bits[i]))
                 qam=np.append(qam,d)
 
         elif qam_type=="256QAM":
             M=256
-            if  len(bits)%np.log2(M)!=0:
-                bits=np.pad(bits,(0,int(np.ceil(len(bits)/np.log2(M))*np.log2(M)-len(bits))),constant_values=0) 
+            if  len(bits)>np.log2(M)*Ncnstl:
+                 raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
+
+            if  len(bits)!=np.log2(M)*Ncnstl:
+                bits=np.pad(bits,(0,int(np.log2(M)*Ncnstl-len(bits))),constant_values=0)
             for i in range(0,int(len(bits)/np.log2(M))):
                 d=1/np.sqrt(170)*((1-2*bits[8*i])*(8-(1-2*bits[8*i+2])*(4-(1-2*bits[8*i+4])*(2-(1-2*bits[8*i+6]))))+1j*(1-2*bits[8*i+1])*(8-(1-2*bits[8*i+3])*(4-(1-2*bits[8*i+5])*(2-(1-2*bits[8*i+7])))))
                 qam=np.append(qam,d)
             
         else : # 64QAM
             M=64
-            if  len(bits)%np.log2(M)!=0:
-                bits=np.pad(bits,(0,int(np.ceil(len(bits)/np.log2(M))*np.log2(M)-len(bits))),constant_values=0) 
+            if  len(bits)>np.log2(M)*Ncnstl:
+                 raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
+
+            if  len(bits)!=np.log2(M)*Ncnstl:
+                bits=np.pad(bits,(0,int(np.log2(M)*Ncnstl-len(bits))),constant_values=0)
             for i in range(0,int(len(bits)/np.log2(M))):
                 d=1/np.sqrt(42)*((1-2*bits[6*i])*(4-(1-2*bits[6*i+2])*(2-(1-2*bits[6*i+4])))+1j*(1-2*bits[6*i+1])*(4-(1-2*bits[6*i+3])*(2-(1-2*bits[6*i+5]))))  
                 qam=np.append(qam,d)
@@ -574,6 +616,9 @@ class NR(): #rtl,eldo,thesdk
             stop=int(np.ceil(dl["RB"]*BWP[n][3])*12)
             Nsymb=int(BWP[n][1])
             
+            DataSymbols_nnorm[:start,:]=0
+            DataSymbols_nnorm[stop:,:]=0
+
             # set DMRS symbols to zero
             k=np.arange(start,stop,2)
             
@@ -822,23 +867,29 @@ class NR(): #rtl,eldo,thesdk
             """TBD if needed"""
         return y
 
-    def NRfilter(self,Fs,raw_vector,BW):
+    def NRfilter(self,Fs,raw_vector,BW,*arg):
         # get sampling frequency
         #up=self.NRparameters(mu,BW,osr)
         #Fs=up["Fs"]
         Fs=int(Fs)
+        if len(arg)<1:
+            osr=1
+        else:
+            osr=int(arg[0])
         # select filter parameters
-        order=self.fil_len # filter order
+        fac=1
+        #fac=BW/150e6
+        order=self.fil_len*np.ceil(osr*fac) # filter order
         #order=70*3
-        dF=600e3*BW/20e6  # half width of transition bandwidth
+        #dF=600e3*BW/20e6  # half width of transition bandwidth
         dF=0
-        for mu in range(0,4):
+        for mu in range(0,5):
             try:
-                up=self.NRparameters(mu,BW)
-                if ((up["RB"])*12*15e3*2**mu)>dF:
-                    dF=(up["RB"])*12*15e3*2**mu
+                up=self.NRparameters(4-mu,BW)
+                if ((up["RB"])*12*15e3*2**(4-mu))>dF:
+                    dF=(up["RB"])*12*15e3*2**(4-mu)
             except:
-                break
+                continue
         dF=(BW-dF)*0.5
         #Fc=(up["RB"]*12*15e3*2**mu)*0.5
         Fc=BW/2 # center of transition bandwidth
@@ -849,26 +900,25 @@ class NR(): #rtl,eldo,thesdk
         #plt.figure()
         #plt.plot(b)
         #plt.show()
-        w, h = sig.freqz(b, [1], worN=2000)
-        fig = plt.figure()
-        ax = fig.add_subplot(111)
-        ax.plot(0.5*Fs*w/np.pi, 20*np.log10(np.abs(h)))
-        ax.set_xlim(0, 0.5*Fs)
-        plt.show()
+        #w, h = sig.freqz(b, [1], worN=2000)
+        #fig = plt.figure()
+        #ax = fig.add_subplot(111)
+        #ax.plot(0.5*Fs*w/np.pi, 20*np.log10(np.abs(h)))
+        #ax.set_xlim(0, 0.5*Fs)
+        #plt.show()
         bb=b
         #while len(bb)<len(raw_vector):
         #   bb=np.concatenate((bb,b))
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
         #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
-        s_fil=np.convolve(raw_vector.reshape((-1,1))[:,0],bb,mode='full').reshape((-1,1))
+        s_fil=np.convolve(raw_vector.reshape((-1,1))[:,0],bb,mode='full').reshape((-1,1))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
         #s_fil=s_fil[0::2,0].reshape((-1,1))
         # compensate group delay (order/2)
         s_out=np.concatenate((s_fil[int(order/2):],s_fil[0:int(order/2)]))
-        
+        #s_out=s_fil
         return s_out[:,0]
         
     def RRCfilter(self,mu,raw_vector, BW,osr):
-        #NOT WORKING
         # get sampling frequency
         up=self.NRparameters(mu,BW,osr)
         Fs=up["Fs"]
@@ -1275,6 +1325,10 @@ class NR(): #rtl,eldo,thesdk
         # set DMRS symbols to zero
         start=int(np.floor(dl["RB"]*BWP[2])*12)
         stop=int(np.ceil(dl["RB"]*BWP[3])*12)
+        rxDataSymbols_nnorm[:start,:]=0
+        rxDataSymbols_nnorm[stop:,:]=0
+        refDataSymbols_nnorm[:start,:]=0
+        refDataSymbols_nnorm[stop:,:]=0
         k=np.arange(start,stop,2)
             
         for l in range(0,int(N_symb)):
@@ -1419,10 +1473,62 @@ def plot_PSD(x,a,*arg):
     n2 = round((L-1)/Fs * fmax + (L+1)/2)
     f_plot = f[n1-1:n2]
     y_plot = y[n1-1:n2]
-    plt.figure()
+    fig=plt.figure()
     plt.plot(f_plot/(10**6),y_plot)
     plt.grid()
+    plt.title("Signal spectrum")
     plt.show()
+    return fig
+
+
+def plot_PSD2(x,a,*arg):
+    if len(arg)>=1:
+        Fs=int(arg[0])
+        s=x
+        
+    else:
+        Fs = int(x.s_struct["Fs"])
+        s=x
+        
+    
+
+    #s=x.RRCfilter(s,BW,x.osr)
+    #s=x.NRfilter(s,BW,x.osr)
+    Lsegm_perc = 10
+    Fs_given = 0
+    plot_color = 'k'
+    win_type = 'tukey'
+    param = 0.1
+    overlap_perc = 50
+
+    Fs_given = 1
+    
+    fmin = -Fs/2
+    fmax = Fs/2
+
+    Lsegm_perc = a
+    a=len(s)
+    Lsegm = round(len(s)*Lsegm_perc/100)
+    noverlap = round(Lsegm * overlap_perc/100)
+    win=sig.tukey(Lsegm,param)
+    f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
+    
+    y=10*np.log10(Pxx/max(Pxx))
+
+
+    
+    L = len(f)
+    n1 = round((L-1)/Fs*fmin + (L+1)/2)
+    n2 = round((L-1)/Fs * fmax + (L+1)/2)
+    f_plot = f[n1-1:n2]
+    y_plot = y[n1-1:n2]
+    #fig=plt.figure()
+    plt.plot(f_plot/(10**6),y_plot)
+    #plt.grid()
+    #plt.show()
+    #return fig
+
+
 
 def meas(x,Fs):
     s=x.s_struct["s"]
@@ -1456,12 +1562,12 @@ if __name__=="__main__":
     #BW=np.ones(5)*1.4e6  # vector of carrier bandwidths (1.4, 3, 5, 10, 15, or 20 MHz)
     #BW=np.array([3.6e6,20e6])
     #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
-    BWP=np.array([[[1,7,0,1],[0,7,0,1]],[[1,7,0,1]]])
-    BW=np.array([10e6,10e6])
+    BWP=np.array([[[4,7,0,1]]])
+    BW=np.array([200e6])
     mu=[0,0]
     #BW=10e6
-    QAM="16QAM"
-    #QAM="64QAM"
+    #QAM="16QAM"
+    QAM="64QAM"
     #QAM="256QAM"
     #QAM="4QAM"
     #QAM="BPSK" # Not for downlink
@@ -1473,10 +1579,12 @@ if __name__=="__main__":
     #bits=np.array(list(bits)*(int(240/4))) # same as ones in matlab nsymb 2 16qam
     #bits=np.array(list(bits)*(int(6000)))
     #bits=np.random.randint(2,size=1028*2) #Naymb=2
-    bits=np.random.randint(2,size=1632*4)  #Nsymb=7
+    bits=np.random.randint(2,size=1710*6)  #Nsymb=7
+    bits2=np.random.randint(2,size=4752*6)
+    bits3=np.random.randint(2,size=3738*6)
     #bits=np.random.randint(2,size=1710*4) 
     multi_bits=[bits]*len(BW)
-    multi_bits =np.array([[bits,bits],[bits]])
+    multi_bits =np.array([[bits2]])
     #multi_bits[0]=[]
     osr=1
     #Nsymb=10  
@@ -1507,8 +1615,9 @@ if __name__=="__main__":
                         plt.figure()
                         plt.plot(test.rxDataSymbols[i][j].real,test.rxDataSymbols[i][j].imag,'o')
                         plt.plot(test.cnstl[i][j].real,test.cnstl[i][j].imag,'o')
+                        plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
                         plt.show(block=False)
     
-   
+    meas(test,test.s_struct["Fs"])
     a=plot_PSD(test,100,test.s_struct["Fs"])
     print("tst")
