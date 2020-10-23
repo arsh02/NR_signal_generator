@@ -269,7 +269,7 @@ class NR(): #rtl,eldo,thesdk
                 fig=plot_PSD2(test,100,Fs)
         plt.grid()
         plt.title("Carriers separately")
-        plt.show()
+        plt.show(block=False)
         #plt.figure()
         #fig=plot_PSD2(s_raw[:int(len(s_raw)/2)],100,Fs)
         #plt.grid()
@@ -877,8 +877,10 @@ class NR(): #rtl,eldo,thesdk
         else:
             osr=int(arg[0])
         # select filter parameters
-        fac=1
-        #fac=BW/150e6
+        #fac=1
+        fac=BW/50e6
+        if fac<1 or osr==1:
+            fac=1
         order=self.fil_len*np.ceil(osr*fac) # filter order
         #order=70*3
         #dF=600e3*BW/20e6  # half width of transition bandwidth
@@ -1547,7 +1549,7 @@ def meas(x,Fs):
     #plt.pcolormesh(t, f, Sxx)
     plt.plot(f_plot/(10**6),y_plot)
     plt.grid()
-    plt.show()
+    plt.show(block=False)
 
 
 if __name__=="__main__":
@@ -1562,8 +1564,8 @@ if __name__=="__main__":
     #BW=np.ones(5)*1.4e6  # vector of carrier bandwidths (1.4, 3, 5, 10, 15, or 20 MHz)
     #BW=np.array([3.6e6,20e6])
     #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
-    BWP=np.array([[[4,7,0,1]]])
-    BW=np.array([200e6])
+    BWP=np.array([[[1,14*2,0,1]],[],[[1,14*2,0,1]]])
+    BW=np.array([10e6,-10e6,10e6])
     mu=[0,0]
     #BW=10e6
     #QAM="16QAM"
@@ -1579,12 +1581,12 @@ if __name__=="__main__":
     #bits=np.array(list(bits)*(int(240/4))) # same as ones in matlab nsymb 2 16qam
     #bits=np.array(list(bits)*(int(6000)))
     #bits=np.random.randint(2,size=1028*2) #Naymb=2
-    bits=np.random.randint(2,size=1710*6)  #Nsymb=7
-    bits2=np.random.randint(2,size=4752*6)
-    bits3=np.random.randint(2,size=3738*6)
+    bits=np.random.randint(2,size=3810*6)  #Nsymb=7
+    bits2=np.random.randint(2,size=47520*6)
+    bits3=np.random.randint(2,size=7536*6)
     #bits=np.random.randint(2,size=1710*4) 
     multi_bits=[bits]*len(BW)
-    multi_bits =np.array([[bits2]])
+    multi_bits =np.array([[bits3],[],[bits3]])
     #multi_bits[0]=[]
     osr=1
     #Nsymb=10  
@@ -1606,7 +1608,7 @@ if __name__=="__main__":
         plt.figure()
         plt.plot(test.s_struct["s"][:,0],test.s_struct["s"][:,1])
         plt.plot(test.s_struct["s"][:,0],test.s_struct["s"][:,2])
-        plt.show()
+        plt.show(block=False)
         print(test.EVM)
         for i in range(0,BW.size):
             for j in range(0,len(BWP[i])):
