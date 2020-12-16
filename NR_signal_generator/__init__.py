@@ -111,9 +111,12 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         self.IOS.Members['V'].Data=self.dem # Demodulated resource grid with PSS and CRS   
         self.IOS.Members['U'].Data=self.dem_cnstl_vec # Demodulated contellation points 
    
+    def run_EVM(self):
+        if self.model=='py':
+            self.main_EVM()
 
-
-
+    def main_EVM(self):
+        self.EVM, self.rxDataSymbols=self.measMultiEVMdownlink(self.BW,self.BWP,self.s_struct['cnstl'], self.dem)
 
     def run_dem(self,*arg):
         if len(arg)<0:
@@ -251,6 +254,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
  
         # get integer proportional to overall sampling rate
+        self.NFFT_debug=max(NFFT)
         NFFT_tot_min=0
         
         a=np.array_split(Fss,len(Fss))
@@ -289,6 +293,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 sub_smatrix=np.zeros((int(slength),1),complex)
                 out=self.genNRdownlink(BWi,BWP[i],osr[osr_ind:int(osr_ind+len(BWP[i]))],cnstl[i])
                 cnstlmatrix.append(out["cnstl"])
+
                 s=np.concatenate(out["s"])
                 self.testvar=s
                 if self.fil=='on': 
@@ -306,7 +311,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         # mix carriers to proper frequency offset
         f_off=np.zeros(N_BW)
         t_vect=np.arange(0,slength+self.fil_len*max(osr))/Fs
-        plt.figure()
+        #plt.figure()
         for i in range(0,N_BW):
             BWi=BW[i]
             
@@ -315,10 +320,10 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
                 test=smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
                 s_raw=s_raw+smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
 
-                fig=plot_PSD2(test,100,Fs)
-        plt.grid()
-        plt.title("Carriers separately")
-        plt.show()
+                #fig=plot_PSD2(test,100,Fs)
+        #plt.grid()
+        #plt.title("Carriers separately")
+        #plt.show()
         #plt.figure()
         #fig=plot_PSD2(s_raw[:int(len(s_raw)/2)],100,Fs)
         #plt.grid()
