@@ -36,6 +36,7 @@ from thesdk import *
 import pdb
 import numpy as np
 import scipy.signal as sig
+from scipy import interpolate as inter
 import matplotlib.pyplot as plt
 class NR_signal_studio(thesdk): #rtl,eldo,thesdk
     @property
