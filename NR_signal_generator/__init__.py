@@ -38,7 +38,7 @@ import numpy as np
 import scipy.signal as sig
 from scipy import interpolate as inter
 import matplotlib.pyplot as plt
-class NR_signal_studio(thesdk): #rtl,eldo,thesdk
+class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     @property
     def _classfile(self):
         return os.path.dirname(os.path.realpath(__file__)) + "/"+__name__
@@ -46,22 +46,29 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
     def __init__(self,*arg): # ,BW,osr,Nsymb,qam_type,bits
 
             self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-            self.proplist = [  ];    # Properties that can be propagated from parent
+            self.proplist = [ 'BW','BWP','osr','QAM','in_bits' ];    # Properties that can be propagated from parent
 
             self.IOS=Bundle()
-            self.IOS.Members['A']=IO() # Pointer for input data
-            self.IOS.Members['B']=IO() # Pointer for input data
-            self.IOS.Members['C']=IO() # Pointer for input data
-            self.IOS.Members['D']=IO() # Pointer for input data
-            self.IOS.Members['E']=IO() # Pointer for input data
-            self.IOS.Members['F']=IO() # Pointer for input data
+            #self.IOS.Members['A']=IO() # Pointer for input data
+            #self.IOS.Members['B']=IO() # Pointer for input data
+            #self.IOS.Members['C']=IO() # Pointer for input data
+            #self.IOS.Members['D']=IO() # Pointer for input data
+            #self.IOS.Members['E']=IO() # Pointer for input data
+            self.IOS.Members['in_dem']=IO() # Pointer for input data
 
-            self.IOS.Members['Z']= IO()# Pointer for output data
-            self.IOS.Members['Y']= IO()# Pointer for output data
-            self.IOS.Members['X']= IO()# Pointer for output data          
-            self.IOS.Members['W']= IO()# Pointer for output data
-            self.IOS.Members['V']= IO()# Pointer for output datai
-            self.IOS.Members['U']= IO()# Pointer for output data
+            self.IOS.Members['out']= IO()# Pointer for output data
+            #self.IOS.Members['Y']= IO()# Pointer for output data
+            #self.IOS.Members['X']= IO()# Pointer for output data          
+            #self.IOS.Members['W']= IO()# Pointer for output data
+            #self.IOS.Members['V']= IO()# Pointer for output datai
+            #self.IOS.Members['U']= IO()# Pointer for output data
+
+            self.BWP = np.array([[[4,7,0,1]]])
+            self.QAM = "64QAM"
+            self.osr = 1
+            self.BW = np.array([200e6])
+            self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+
 
             self.model='py';             # Can be set externally, but is not propagated
             self.par= False              # By default, no parallel processingi
@@ -72,19 +79,31 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
             self.fil_len=100          
 
 
+            if len(arg)>=1:
+                parent=arg[0]
+                self.copy_propval(parent,self.proplist)
+                self.parent =parent;
+
+
+
+
+
+
+
+
     def main_gen(self):
-        self.BW=self.IOS.Members['A'].Data # Bandwidth as int 5-400 MHz. Negative BW leaves gap with selected width
-        self.osr=self.IOS.Members['B'].Data # Oversampling ratio (integer)
-        self.BWP=self.IOS.Members['C'].Data # List of bandwidth parts per carrier
-        self.qam_type=self.IOS.Members['D'].Data # Modulation type (BPSK (Not in LTE standard), 4QAM, 16QAM, 64QAM or 256QAM)
-        self.bits=self.IOS.Members['E'].Data # Inputdata as binary list
+        #self.BW=self.IOS.Members['A'].Data # Bandwidth as int 5-400 MHz. Negative BW leaves gap with selected width
+        #self.osr=self.IOS.Members['B'].Data # Oversampling ratio (integer)
+        #self.BWP=self.IOS.Members['C'].Data # List of bandwidth parts per carrier
+        #self.qam_type=self.IOS.Members['D'].Data # Modulation type (BPSK (Not in LTE standard), 4QAM, 16QAM, 64QAM or 256QAM)
+        #self.bits=self.IOS.Members['E'].Data # Inputdata as binary list
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
-        self.cnstl, self.gen_bits=self.genMultiQAM(self.BW,self.BWP,self.qam_type,self.bits)
+        self.cnstl, self.gen_bits=self.genMultiQAM(self.BW,self.BWP,self.QAM,self.in_bits)
         self.s_struct, self.f_off=self.genMultiNRdownlink(self.BW,self.BWP,self.osr,self.cnstl)
-        self.IOS.Members['Z'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
-        self.IOS.Members['Y'].Data=self.s_struct["cnstl"] # generated resource grid with PSS and CRS 
-        self.IOS.Members['X'].Data=self.cnstl # generated constellation points 
+        self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
+        #self.IOS.Members['Y'].Data=self.s_struct["cnstl"] # generated resource grid with PSS and CRS 
+        #self.IOS.Members['X'].Data=self.cnstl # generated constellation points 
    
 
         
@@ -102,15 +121,15 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
 
 
     def main_dem(self):
-        self.rec_sig=self.IOS.Members['F'].Data # Input signal as matrix descibed in main_gen()      
+        self.rec_sig=self.IOS.Members['in_dem'].Data # Input signal as matrix descibed in main_gen()      
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
         self.dem=self.demMultiNRdownlink(self.rec_sig,self.BW,self.BWP, self.s_struct["Fs"],self.f_off)
 
-        self.dem_bits, self.dem_cnstl_vec=self.MultiQAMtoBit(self.qam_type,self.dem, self.BW, self.BWP)
-        self.IOS.Members['W'].Data=self.dem_bits # Outputdata as binary list 
-        self.IOS.Members['V'].Data=self.dem # Demodulated resource grid with PSS and CRS   
-        self.IOS.Members['U'].Data=self.dem_cnstl_vec # Demodulated contellation points 
+        self.dem_bits, self.dem_cnstl_vec=self.MultiQAMtoBit(self.QAM,self.dem, self.BW, self.BWP)
+        #self.IOS.Members['W'].Data=self.dem_bits # Outputdata as binary list 
+        #self.IOS.Members['V'].Data=self.dem # Demodulated resource grid with PSS and CRS   
+        #self.IOS.Members['U'].Data=self.dem_cnstl_vec # Demodulated contellation points 
    
     def run_EVM(self):
         if self.model=='py':
@@ -1219,7 +1238,7 @@ class NR_signal_studio(thesdk): #rtl,eldo,thesdk
         self.iofile_bundle.Members['A']._io_condition='initdone'
         # Output is read to verilog simulation when all of the outputs are valid, 
         # and after 'initdone' is set to 1 by controller
-        self.iofile_bundle.Members['Z'].verilog_io_condition_append(cond='&& initdone')
+        self.iofile_bundle.Members['out'].verilog_io_condition_append(cond='&& initdone')
 
 def plot_PSD(x,a,*arg):
     if len(arg)>=1:
@@ -1366,14 +1385,14 @@ if __name__=="__main__":
     bits2=np.random.randint(2,size=4752*6)
     bits3=np.random.randint(2,size=3738*6)
     #bits=np.random.randint(2,size=1710*4) 
-    multi_bits=[bits]*len(BW)
-    multi_bits =np.array([[bits2]])
-    #multi_bits[0]=[]
+    in_bits=[bits]*len(BW)
+    in_bits =np.array([[bits2]])
+    #in_bits[0]=[]
     osr=1
     if not hasattr(BW,"__len__") :
         a=5
     elif  hasattr(BW,"__len__") :
-        test=NR(BW,BWP,osr,QAM,multi_bits)
+        test=NR(BW,BWP,osr,QAM,in_bits)
         a=np.transpose(np.vstack((test.s_struct["s"][:,0],test.s_struct["s"][:,1])))
         #np.savetxt('signal.csv',test.s_struct["s"],delimiter=',')
 
