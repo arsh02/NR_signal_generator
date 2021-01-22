@@ -99,8 +99,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #self.bits=self.IOS.Members['E'].Data # Inputdata as binary list
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
-        self.cnstl, self.gen_bits=self.genMultiQAM(self.BW,self.BWP,self.QAM,self.in_bits)
-        self.s_struct, self.f_off=self.genMultiNRdownlink(self.BW,self.BWP,self.osr,self.cnstl)
+        self.cnstl, self.gen_bits=self.genMultiQAM()
+        self.s_struct, self.f_off=self.genMultiNRdownlink()
         self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
         #self.IOS.Members['Y'].Data=self.s_struct["cnstl"] # generated resource grid with PSS and CRS 
         #self.IOS.Members['X'].Data=self.cnstl # generated constellation points 
@@ -124,9 +124,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         self.rec_sig=self.IOS.Members['in_dem'].Data # Input signal as matrix descibed in main_gen()      
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
-        self.dem=self.demMultiNRdownlink(self.rec_sig,self.BW,self.BWP, self.s_struct["Fs"],self.f_off)
+        self.dem=self.demMultiNRdownlink()
 
-        self.dem_bits, self.dem_cnstl_vec=self.MultiQAMtoBit(self.QAM,self.dem, self.BW, self.BWP)
+        self.dem_bits, self.dem_cnstl_vec=self.MultiQAMtoBit()
         #self.IOS.Members['W'].Data=self.dem_bits # Outputdata as binary list 
         #self.IOS.Members['V'].Data=self.dem # Demodulated resource grid with PSS and CRS   
         #self.IOS.Members['U'].Data=self.dem_cnstl_vec # Demodulated contellation points 
@@ -136,7 +136,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.main_EVM()
 
     def main_EVM(self):
-        self.EVM, self.rxDataSymbols=self.measMultiEVMdownlink(self.BW,self.BWP,self.s_struct['cnstl'], self.dem)
+        self.EVM, self.rxDataSymbols=self.measMultiEVMdownlink()
 
     def run_dem(self,*arg):
         if len(arg)<0:
@@ -149,17 +149,44 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #del self.iofile_bundle
 
 
-    def MultiQAMtoBit(self,qam_type,dem,BW,BWP):
+    def MultiQAMtoBit(self):
+        """ Method for calculate binary data based on recieved constellation points for multiple carriers.
+
+
+            Example
+            -------
+            self.MultiQAMtoBit()
+
+        """
+
+        qam_type=self.QAM
+        dem=self.dem
+        BW=self.BW
+        BWP=self.BWP
         bits=[]
         dem_cnstl_vec=[]
         for i in range(0,len(dem)):
-            temp1,temp2=self.QAMtoBit(qam_type,dem[i],BW[i],BWP[i])
+            temp1,temp2=self.QAMtoBit(cnstl=dem[i],BW=BW[i],BWP=BWP[i])
             bits.append(temp1)
             dem_cnstl_vec.append(temp2)
 
         return bits, dem_cnstl_vec
 
-    def measMultiEVMdownlink(self,BW,BWP,cnstl,dem):
+    def measMultiEVMdownlink(self):
+        """ Method for calculating EVM based on generated constellation points and recieved constellation points for multiple carriers.
+
+
+
+            Example
+            -------
+            self.measMultiEVMdownlink()
+
+        """
+
+        BW=self.BW
+        BWP=self.BWP
+        dem=self.dem
+        cnstl=self.s_struct['cnstl']
 
         N_BW=len(cnstl)
         EVM=[]
@@ -172,7 +199,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             rxDataSymbols_BWP=[]
             for j in range(0,N_BWP):
                 if cnstl[i][j]!=[]:
-                    EVM1,rxDataSymbols1=self.measEVMdownlink(BW[i],BWP[i][j],cnstl[i][j],dem[i][j])
+                    EVM1,rxDataSymbols1=self.measEVMdownlink(BW=BW[i],BWP=BWP[i][j],cnstl=cnstl[i][j],dem=dem[i][j])
                     EVM_BWP[j]=EVM1
                     rxDataSymbols_BWP.append(rxDataSymbols1)
 
@@ -185,7 +212,23 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
 
-    def demMultiNRdownlink(self,sign,BW,BWP,Fs,f_off):
+
+    def demMultiNRdownlink(self):
+        """ Method for demodulate constellation points from recieved signal for multiple carriers.
+
+
+
+            Example
+            -------
+            self.demMultiNRdownlink()
+
+        """
+
+        sign=self.rec_sig
+        BW=self.BW
+        BWP=self.BWP
+        Fs=self.s_struct["Fs"]
+        f_off=self.f_off
         FFRwpos=0
         N_BW=BW.size
         cnstl=[]
@@ -201,15 +244,15 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 osr=[]
                 # calculate OSR of current carrier
                 for j in range(0,len(BWP[i])):
-                    dl_osrl=self.NRparameters(BWP[i][j][0],BW[i])
+                    dl_osrl=self.NRparameters(mu=BWP[i][j][0],BW=BW[i])
                     osr.append(dl_osrl["Fs"])
                 osr=np.around(Fs/np.array(osr))
 
                 v_filt=v_mixed
                 if self.fil=='on': 
-                    v_filt=self.NRfilter(Fs,v_mixed,BWi,max(osr))
+                    v_filt=self.NRfilter(Fs=Fs,raw_vector=v_mixed,BW=BWi,osr=max(osr))
 
-                a=self.demNRdownlink(v_filt,BWi,BWP[i],osr)
+                a=self.demNRdownlink(s=v_filt,BW=BWi,BWP=BWP[i],osr=osr)
                 cnstl.append(a)
             else:
                 cnstl.append([])
@@ -220,9 +263,21 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     
 
 
+    def genMultiNRdownlink(self):
+        """ Method for generating signal from constellation points for multiple carriers.
 
-    def genMultiNRdownlink(self,BW,BWP,tot_osr,cnstl):
+
+            Example
+            -------
+            self.genMultiNRdownlink()
+
+        """
+
         #NOFDMsym=cnstl[0][0].size
+        BW=self.BW
+        BWP=self.BWP
+        tot_osr=self.osr
+        cnstl=self.cnstl
         N_BW=BW.size
         NFFT=[]
         Fss=[]
@@ -241,7 +296,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                     
                 if hasattr(BWP[i],"__len__") :
                     for j in range(0,len(BWP[i])):
-                        up=self.NRparameters(BWP[i][j][0],BW_vect_abs[i])
+                        up=self.NRparameters(mu=BWP[i][j][0],BW=BW_vect_abs[i])
                         start=up["RB"]*BWP[i][j][2]
                         stop=up["RB"]*BWP[i][j][3]
                         if stop<start:
@@ -260,7 +315,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 else:
 
                     BW_of_BWP=BW[i]
-                    up2=self.NRparameters(mu[i],BW_of_BWP)
+                    up2=self.NRparameters(mu=mu[i],BW=BW_of_BWP)
                     NFFT.append(up2["NFFT"])
                     LCM=np.lcm(LCM,int(up2["NFFT"]))
                     if up2["Fs"]>macsf:
@@ -311,15 +366,15 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             if BWi>0:
                 sub_cnstlmatrix=[]
                 sub_smatrix=np.zeros((int(slength),1),complex)
-                out=self.genNRdownlink(BWi,BWP[i],osr[osr_ind:int(osr_ind+len(BWP[i]))],cnstl[i])
+                out=self.genNRdownlink(BW=BWi,BWP=BWP[i],osr=osr[osr_ind:int(osr_ind+len(BWP[i]))],cnstl=cnstl[i])
                 cnstlmatrix.append(out["cnstl"])
 
                 s=np.concatenate(out["s"])
                 self.testvar=s
                 if self.fil=='on': 
                     s=np.pad(s,(0,(int(slength)-len(s))),constant_values=0) 
-                    s=self.NRfilter(Fs,s,BWi,max(osr[osr_ind:int(osr_ind+len(BWP[i]))]))
-                smatrix[0:len(s),i]=self.normalize(s,"max",1)
+                    s=self.NRfilter(Fs=Fs,raw_vector=s,BW=BWi,osr=max(osr[osr_ind:int(osr_ind+len(BWP[i]))]))
+                smatrix[0:len(s),i]=self.normalize(x=s,opt="max",k=1)
                 #smatrix[0:len(s),i]=s
                 osr_ind=int(osr_ind+len(BWP[i]))
             else:
@@ -354,7 +409,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #plt.grid()
         #plt.title("Second frame")
         #plt.show()
-        s=self.normalize(s_raw,"max",1) # normalize final signal to 1
+        s=self.normalize(x=s_raw,opt="max",k=1) # normalize final signal to 1
         #s=s_raw
         output_format=np.transpose(np.vstack((t_vect, np.real(s),np.imag(s))))
         out={
@@ -368,8 +423,20 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
 
+    def genMultiQAM(self):
+        """ Method for generating QAM constellation points based on input bits for multiple carriers.
 
-    def genMultiQAM(self,BW, BWP, qam_type,bits):
+
+            Example
+            -------
+            self.genMultiQAM()
+
+        """
+
+        BW=self.BW
+        BWP=self.BWP
+        qam_type=self.QAM
+        bits=self.in_bits
 
         N_BW=BW.size
         cnstl=[]
@@ -381,7 +448,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 sub_bits=[]
                 b=np.size(bits[i],0)
                 for j in range(0,b):
-                    a,bit=self.genQAM(qam_type,bits[i][j],BW[i], BWP[i][j])
+                    a,bit=self.genQAM(bits=bits[i][j],BW=BW[i], BWP=BWP[i][j])
                     sub_cnstl.append(a)
                     sub_bits.append(bit)
                 cnstl.append(sub_cnstl)
@@ -392,7 +459,26 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         return cnstl , gen_bits
 
 
-    def spline_inter(self,mu,BW):
+    def spline_inter(self,**kwargs):
+        """ Method for calculating spline interpolation for resource block sizeing.
+
+            Parameters
+            ----------
+            mu : integer (0,1,2,3,4) 
+               5G NR numerology
+            BW : integer
+                Bandwidth of carrier.
+
+            Example
+            -------
+            self.spline_inter(mu=1,BW=10e6)
+
+        """
+
+        mu=kwargs.get('mu')
+        BW=kwargs.get('BW')
+
+
         if mu==0:   # Numbers of RB from standard 38.101
             x=[0,5e6,10e6,15e6,20e6,25e6,40e6,50e6]
             y=[0,25,52,79,106,133,216,270]
@@ -424,15 +510,33 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         return RB
  
 
-    def NRparameters(self,mu,BW,*arg):
-       
+    def NRparameters(self,**kwargs):
+        """ Method for calculating necessary parameters
+
+            Parameters
+            ----------
+            mu : integer (0,1,2,3,4) 
+               5G NR numerology
+            BW : integer
+                Bandwidth of carrier
+            osr : integer
+                Oversampling factor
+
+            Example
+            -------
+            self.NRparameters(mu=1, BW=10e6, osr= 1)
+
+        """
+
+        mu=kwargs.get('mu')
+        BW=kwargs.get('BW')       
         N_slot_in_subframe=2**mu
         SCS=2**mu*15e3
         
         min_BW=20*SCS*12
         
 
-        RB=self.spline_inter(mu,BW)
+        RB=self.spline_inter(mu=mu,BW=BW)
         
         if BW<min_BW:
             raise Exception("Width of selected BWP is too small for selected mu")
@@ -448,11 +552,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         Nofdm1 = NFFT+Ncp1  # length of OFDM symbol 0
         Nofdm2 = NFFT+Ncp2  # length of OFDM symbols 1-6
      
-
-        if len(arg)<1:
-            osr=1
+        if 'osr' in kwargs:
+            osr=kwargs.get('osr')
         else:
-            osr=int(arg[0])
+            osr=1
 
         # set parameters that are not proportional to BW:
         # - W     = EVM window length
@@ -487,7 +590,21 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         
         return up
         
-    def genPSS(self,N_ID_2):
+    def genPSS(self,**kwargs):
+        """ Method for generation Primary Synchronization  Signal.
+
+            Parameters
+            ----------
+            id2 : integer
+                Second cell ID defined for 5G NR
+
+            Example
+            -------
+            self.genPSS(id2=0)
+
+        """
+
+        N_ID_2=kwargs.get('id2')
 
         # generate m-sequence
 
@@ -520,7 +637,29 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     #        return (self.x(i + 4) + self.x(i)) % 2  
 
     
-    def genDMRS(self,N_ID_cell,Nsymb,RB):
+    def genDMRS(self,**kwargs):
+        """ Method for generation Demodulation Reference Signal
+
+            Parameters
+            ----------
+            N_ID_cell : integer 
+               Cell ID
+            Nsymb : integer
+                Number of OFDM symbols
+            RB : integer
+                Number of used Resource Blocks
+
+            Example
+            -------
+            self.genDMRS(N_ID_cell=0, Nsymb=14, RB=5)
+
+        """
+
+        N_ID_cell=kwargs.get('N_ID_cell')
+        Nsymb=kwargs.get('Nsymb')
+        RB=kwargs.get('RB')
+
+
         #N_RB_maxDL = 110
         N_RB=int(RB*12/2)
         r = np.zeros((N_RB, int(Nsymb)),complex);
@@ -530,7 +669,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             l=i%14
 
             c_init=np.mod((2**17*(14*ns+l+1)*(2*N_ID_cell+1)+2*N_ID_cell),2**31)
-            c=self.rnd3GPPGenerator(c_init, 2*N_RB)
+            c=self.rnd3GPPGenerator(c_init=c_init, Mpn=2*N_RB)
             # create reference-signal sequence
             ones=np.ones(int(len(c)/2))
             a=np.reshape(np.array(c),(-1,2))
@@ -539,7 +678,26 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             
         return r
         
-    def rnd3GPPGenerator(self,c_init, Mpn):
+    def rnd3GPPGenerator(self,**kwargs):
+        """ Method for calculation of pseude-random sequence for 5G NR
+
+            Parameters
+            ----------
+            c_init : integer 
+                Initial value used for sequence generation
+            Mpn : integer
+                Second initial value that sets length of the sequence
+
+            Example
+            -------
+            self.calc_EVM(c_init=5,Mpn=30)
+
+        """
+
+        c_init=kwargs.get('c_init')
+        Mpn=kwargs.get('Mpn')
+
+
         Nc=1600
         x1=np.zeros(Mpn+Nc)
         x2=np.zeros(Mpn+Nc)
@@ -558,10 +716,33 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         return c
 
 
-    def genQAM(self,qam_type,bits, BW, BWP):
+    def genQAM(self,**kwargs):
+        """ Method for generating constellation point based on input bits.
 
+            Parameters
+            ----------
+            bits : array of binary values 
+               Binary input data
+            BW : integer
+                Bandwidth of carrier
+            BWP : array of certain structure
+                Bandwidth part of corresponding carrier. [a,b,c,d]
+                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+                d=highest used frequency of bandwidth in %, 0=<c<d=<1.    
+            Example
+            -------
+            self.genQAM(bits=[1,0...1,2],BW=10e6, BWP=[0,14,0,1])
+
+        """
+
+        bits=kwargs.get('bits')
+        BW=kwargs.get('BW')
+        BWP=kwargs.get('BWP')
+
+
+        qam_type=self.QAM
         qam=np.array([],complex)
-        dl=self.NRparameters(BWP[0],BW)
+        dl=self.NRparameters(mu=BWP[0],BW=BW)
         Nsymb=int(BWP[1])
         RE=np.full((dl["Nsc"],Nsymb),None)
         start=int(np.floor(dl["RB"]*BWP[2])*12)
@@ -649,7 +830,30 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         return qam,bits
 
 
-    def QAMtoBit(self,qam_type,cnstl,BW,BWP):
+    def QAMtoBit(self,**kwargs):
+        """ Method for generating binary array based on constellation points.
+
+            Parameters
+            ----------
+            cnstl : array  
+               Array of constellation points
+            BW : integer
+                Bandwidth of carrier
+            BWP : array of certain structure
+                Bandwidth part of corresponding carrier. [a,b,c,d]
+                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+                d=highest used frequency of bandwidth in %, 0=<c<d=<1.    
+            Example
+            -------
+            self.QAMtoBit(cnstl=[0.2+i*0.5,...,1-i*0,7], BW=10e6, BWP=[1,7,0,1])
+
+        """
+
+        cnstl=kwargs.get('cnstl')
+        BW=kwargs.get('BW')
+        BWP=kwargs.get('BWP')
+
+        qam_type=self.QAM
         cnstl_of_carrier=[]
         vector=[]
         
@@ -660,7 +864,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             
             
             mu=BWP[n][0]
-            dl=self.NRparameters(mu,BW) # get NR parameters
+            dl=self.NRparameters(mu=mu,BW=BW) # get NR parameters
             N_ID_1 = 0 # physical-layer cell-identity group
             N_ID_2 = 0 # physical-layer identity within the group
             N_ID_cell = 3*N_ID_1 + N_ID_2 # cell identity
@@ -744,12 +948,37 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             vector.append(np.array(bit_vect))
         return vector, cnstl_of_carrier
         
-    def genNRdownlink(self,BW,BWP,osr,cnstl):
+    def genNRdownlink(self,**kwargs):
+        """ Method for generating 5G NR signal based on constellation points.
+
+            Parameters
+            ----------
+            BW : integer
+                Bandwidth of carrier
+            BWP : array of certain structure
+                Bandwidth part of corresponding carrier. [a,b,c,d]
+                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+                d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+            osr : integer
+                Oversampling factor
+            cnstl : array
+                Array of constellation points
+            Example
+            -------
+            self.genNRdownlink(BW=10e6, BWP=[2,7,0,1],osr=1, cnstl=[1-i*0.6,...,-0,6+i*0.3])
+
+        """
+
+        BW=kwargs.get('BW')
+        BWP=kwargs.get('BWP')
+        osr=kwargs.get('osr')
+        cnstl=kwargs.get('cnstl')
+
         signal=[]
         REs=[]
         for n in range(0,len(BWP)):
             mu=BWP[n][0]
-            dl=self.NRparameters(mu,BW,osr[n])
+            dl=self.NRparameters(mu=mu,BW=BW,osr=osr[n])
             #N_RB_maxDL = 110  # largest downlink bandwidth (in Resource Blocks)
             N_ID_1 = 0  # physical-layer cell-identity group
             N_ID_2 = 0  # physical-layer identity within the group
@@ -765,7 +994,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             start=int(np.floor(dl["RB"]*BWP[n][2])*12)
             stop=int(np.ceil(dl["RB"]*BWP[n][3])*12)
             BW_of_BWP=(stop-start)*(15e3*2**mu)
-            dl2=self.NRparameters(mu,BW_of_BWP,osr[n])  # To check if BWP is more than 20 RB
+            dl2=self.NRparameters(mu=mu,BW=BW_of_BWP,osr=osr[n])  # To check if BWP is more than 20 RB
             RE[:start,:]=0
             RE[stop:,:]=0
             #RE=np.zeros((dl["Nsc"],Nsymb),complex)
@@ -776,7 +1005,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 else:
                     NsymbInGrid=(Nsymb-i*symb_in_frame)
                 
-                r_DMRS=self.genDMRS(N_ID_cell,NsymbInGrid,(stop-start)/12) # DeModulation Reference Signals
+                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12) # DeModulation Reference Signals
                 
                 # map DMRS
 
@@ -788,7 +1017,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                         RE[k,i*symb_in_frame+l]=r_DMRS[:,l]
                
             # map PSS
-            d_PSS=self.genPSS(N_ID_2) # PRIMARY SYNCHRONIZATION SIGNAL
+            d_PSS=self.genPSS(id2=N_ID_2) # PRIMARY SYNCHRONIZATION SIGNAL
             #if n==0:
             l=min([NsymbInGrid,4])-1 # if signal shorter that 4 symbols --> anticipate PSS!
             k=np.arange(0,240)- np.ceil(240/2) + dl["Nsc"]/2
@@ -881,7 +1110,30 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
         
-    def normalize(self,x,opt,k):
+    def normalize(self,**kwargs):
+        """ Method for normalizing signal.
+
+            Parameters
+            ----------
+            x : array 
+               Signal
+            opt : sting
+                Normalization option (max, pow)
+            k : float
+                Input is normalized to this value
+                - if option = "max", then max(|Re(yi)|, |Im(yi)|) = k
+                - if option = "pow" or "totpow", then the statistical power of y  is k^2
+
+            Example
+            -------
+            self.normalize(x=[0.3,...,0.7], opt="max",k=1)
+
+        """
+
+        x=kwargs.get('x')
+        opt=kwargs.get('opt')
+        k=kwargs.get('k')
+
         # INPUTS:
         # x = input vector or matrix
         # opt = can be either "max", "pow", or "totpow"
@@ -902,14 +1154,36 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             """TBD if needed"""
         return y
 
-    def NRfilter(self,Fs,raw_vector,BW,*arg):
+    def NRfilter(self,**kwargs):
+        """ Method for filtering signal.
+
+            Parameters
+            ----------
+            Fs : integer 
+               Sampling frequency
+            raw_vector : array
+                Signal to be filtered
+            BW : integer
+                Bandwidth
+            osr : integer
+                Oversampling factor
+            Example
+            -------
+            self.NRfilter(Fs=5e9,raw_vector=[0.3,...,0.7], opt="max",k=1)
+
+        """
+
+        Fs=kwargs.get('Fs')
+        raw_vector=kwargs.get('raw_vector')
+        BW=kwargs.get('BW')
+
         # get sampling frequency
 
         Fs=int(Fs)
-        if len(arg)<1:
-            osr=1
+        if 'osr' in kwargs:
+            osr=kwargs.get('osr')
         else:
-            osr=int(arg[0])
+            osr=1
         # select filter parameters
         fac=1
         #fac=BW/150e6
@@ -918,7 +1192,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         dF=0
         for mu in range(0,5):
             try:
-                up=self.NRparameters(4-mu,BW)
+                up=self.NRparameters(mu=(4-mu),BW=BW)
                 if ((up["RB"])*12*15e3*2**(4-mu))>dF:
                     dF=(up["RB"])*12*15e3*2**(4-mu)
             except:
@@ -952,8 +1226,33 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
     
-    def demNRdownlink(self,s,BW,BWP,osr):
-        
+    def demNRdownlink(self,**kwargs):
+        """ Method for demodulation signal.
+
+            Parameters
+            ----------
+            s : array 
+               Signal
+            BW : integer
+                Bandwidth
+            BWP : array of certain structure
+                Bandwidth part of corresponding carrier. [a,b,c,d]
+                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+                d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+            osr : integer
+                Oversampling factor
+
+            Example
+            -------
+            self.demNRdownlink(s=[0.3,...,0.7], BW=10e6,BWP=[1,14,0,1], osr=1)
+
+        """
+
+        s=kwargs.get('s')
+        BW=kwargs.get('BW')
+        BWP=kwargs.get('BWP')
+        osr=kwargs.get('osr')
+
         FFTwpos=0
         end_of_prev_sig=0
         equalize=self.equalizer
@@ -968,7 +1267,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
             
             # get various parameters related to input signal
-            dl=self.NRparameters(mu,BW,osr[n]) # general NR parameters
+            dl=self.NRparameters(mu=mu,BW=BW,osr=osr[n]) # general NR parameters
             Nsym_cp2 = N_symb_TOT - Nsym_cp1
             N_sampl = int(dl["Nofdm1"]*Nsym_cp1 + dl["Nofdm2"]*Nsym_cp2) # get total number of samples
             sign=s[end_of_prev_sig:end_of_prev_sig+N_sampl]
@@ -980,7 +1279,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             N_ID_2=0    # physical-layer identity within the group
             N_ID_cell=3*N_ID_1+N_ID_2 # cell identity
             # generate PSS in the time-domain
-            d_PSS=self.genPSS(N_ID_2) # generate PSS sequence
+            d_PSS=self.genPSS(id2=N_ID_2) # generate PSS sequence
             # map PSS sequence to subcarriers
             PSSf=np.zeros((int(dl["NFFT"])),complex)
             PSSf[-64:]=d_PSS[0:64]
@@ -1052,7 +1351,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 else:
                     NsymbInGrid=(N_symb_TOT-i*symb_in_frame)
                 
-                r_DMRS=self.genDMRS(N_ID_cell,NsymbInGrid,(stop-start)/12) # DeModulation Reference Signals
+                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12) # DeModulation Reference Signals
                 
                 # map DMRS
                 #v_shift=N_ID_cell%6
@@ -1064,7 +1363,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
                         RE_id[k,i*symb_in_frame+l]=r_DMRS[:,l]
                
-            d_PSS=self.genPSS(N_ID_2) # PRIMARY SYNCHRONIZATION SIGNAL
+            d_PSS=self.genPSS(id2=N_ID_2) # PRIMARY SYNCHRONIZATION SIGNAL
             #if n==0:
             l=min([NsymbInGrid,4])-1 # if signal shorter that 4 symbols --> anticipate PSS!
             k=np.arange(0,240)- np.ceil(240/2) + dl["Nsc"]/2
@@ -1144,7 +1443,30 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
 
-    def measEVMdownlink(self, BW, BWP, cnstl, dem,*arg):
+    def measEVMdownlink(self,**kwargs):
+        """ Method for calculation EVM.
+
+            Parameters
+            ----------
+            BW : integer
+                Bandwidth
+            BWP : array of certain structure
+                Bandwidth part of corresponding carrier. [a,b,c,d]
+                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
+                d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+            cnstl : array
+                Generated constellation points used as reference
+            dem : array
+                Recieved constellation points
+            Example
+            -------
+            self.measEVMdownlink(BW=10e6,BWP=[1,14,0,1],cnstl=[1-i*0.6,...,-0,6+i*0.3],dem=[1-i*0.6,...,-0,6+i*0.3])
+
+        """
+        BW=kwargs.get('BW')
+        BWP=kwargs.get('BWP')
+        cnstl=kwargs.get('cnstl')
+        dem=kwargs.get('dem')
 
         
 
@@ -1155,7 +1477,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         Nsc_rx, N_symb_rx = dem.shape
         if Nsc!=Nsc_rx or   N_symb!=N_symb_rx:
             return 0,0
-        dl=self.NRparameters(mu,BW) # get NR parameters
+        dl=self.NRparameters(mu=mu,BW=BW) # get NR parameters
         N_ID_1 = 0 # physical-layer cell-identity group
         N_ID_2 = 0 # physical-layer identity within the group
         N_ID_cell = 3*N_ID_1 + N_ID_2 # cell identity
