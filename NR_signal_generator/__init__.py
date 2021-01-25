@@ -67,7 +67,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.QAM = "64QAM"
             self.osr = 1
             self.BW = np.array([200e6])
-            self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+            #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
+            self.in_bits = np.array([["max"]])
+
+            self.seed=0
 
 
             self.model='py';             # Can be set externally, but is not propagated
@@ -770,8 +773,14 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         unusedOFDM=np.transpose(np.where(RE==None))
         unusedOFDM=unusedOFDM[np.lexsort((unusedOFDM[:,0], unusedOFDM[:,1]))]
         Ncnstl=len(unusedOFDM)
+        #pdb.set_trace()
+        if bits=="max":
+            np.random.seed(self.seed)
         if qam_type=="16QAM":
             M=16
+            if bits=="max":
+                bits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
+                
             if  len(bits)>np.log2(M)*Ncnstl:
                  raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
 
@@ -784,6 +793,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         elif qam_type=="4QAM":
             M=4
+            if bits=="max":
+                bits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
             if  len(bits)>np.log2(M)*Ncnstl:
                 raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
             else:
@@ -795,6 +806,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         elif qam_type=="BPSK":
             M=2
+            if bits=="max":
+                bits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
+
             if  len(bits)>np.log2(M)*Ncnstl:
                 raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
 
@@ -806,6 +820,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         elif qam_type=="256QAM":
             M=256
+            if bits=="max":
+                bbits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
+
             if  len(bits)>np.log2(M)*Ncnstl:
                  raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
 
@@ -817,6 +834,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             
         else : # 64QAM
             M=64
+            if bits=="max":
+                bits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
+
             if  len(bits)>np.log2(M)*Ncnstl:
                  raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
 
