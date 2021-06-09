@@ -71,6 +71,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.in_bits = np.array([["max"]])
 
             self.seed=0
+            self.include_time_vector=0
 
 
             self.model='py';             # Can be set externally, but is not propagated
@@ -104,7 +105,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.BW=[self.BW]
         self.cnstl, self.gen_bits=self.genMultiQAM()
         self.s_struct, self.f_off=self.genMultiNRdownlink()
-        self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
+        if self.include_time_vector==1:
+            self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
+        else:
+            self.IOS.Members['out'].Data=np.transpose(np.vstack((self.s_struct["s"][:,1],self.s_struct["s"][:,2])))
         #self.IOS.Members['Y'].Data=self.s_struct["cnstl"] # generated resource grid with PSS and CRS 
         #self.IOS.Members['X'].Data=self.cnstl # generated constellation points 
    
