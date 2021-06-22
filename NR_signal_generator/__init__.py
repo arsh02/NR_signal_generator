@@ -46,7 +46,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     def __init__(self,*arg): # ,BW,osr,Nsymb,qam_type,bits
 
             self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-            self.proplist = [ 'BW','BWP','osr','QAM','in_bits','include_time_vector' ];    # Properties that can be propagated from parent
+            self.proplist = [ 'BW','BWP','osr','QAM','in_bits','include_time_vector','Fc_gen' ];    # Properties that can be propagated from parent
 
             self.IOS=Bundle()
             #self.IOS.Members['A']=IO() # Pointer for input data
@@ -72,6 +72,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
             self.seed=0
             self.include_time_vector=0
+            self.Fc_gen=0
 
 
             self.model='py';             # Can be set externally, but is not propagated
@@ -104,6 +105,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
         self.cnstl, self.gen_bits=self.genMultiQAM()
+        self.osr_based_on_Fc()
         self.s_struct, self.f_off=self.genMultiNRdownlink()
         if self.include_time_vector==1:
             self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
@@ -132,7 +134,6 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
         self.dem=self.demMultiNRdownlink()
-
         self.dem_bits, self.dem_cnstl_vec=self.MultiQAMtoBit()
         #self.IOS.Members['W'].Data=self.dem_bits # Outputdata as binary list 
         #self.IOS.Members['V'].Data=self.dem # Demodulated resource grid with PSS and CRS   
@@ -154,6 +155,23 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.main_dem()
 
         #del self.iofile_bundle
+
+
+
+
+    def osr_based_on_Fc(self):
+        #pdb.set_trace()
+        BW_vect_abs=np.abs(BW)
+        BW_tot=np.sum(BW_vect_abs) # get total bandwidth (in Hz)
+        Fs_estimate=np.ceil(BW_tot/2)
+        req_fs=self.Fc_gen*2+Fs_estimate
+        osr=np.ceil(req_fs/Fs_estimate)
+        if osr==0:
+            pass
+        else:
+            self.osr=osr
+
+
 
 
     def MultiQAMtoBit(self):
@@ -247,7 +265,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             BWi=BW[i]
             if BWi>0:
                 # mix current carrier so that it is centered at 0 Hz
-                v_mixed=s*np.exp(-1j*2*np.pi*f_off[i]*t)
+                v_mixed=s*np.exp(-1j*2*np.pi*(self.Fc_gen+f_off[i])*t)
                 osr=[]
                 # calculate OSR of current carrier
                 for j in range(0,len(BWP[i])):
@@ -283,6 +301,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #NOFDMsym=cnstl[0][0].size
         BW=self.BW
         BWP=self.BWP
+        #pdb.set_trace()
         tot_osr=self.osr
         cnstl=self.cnstl
         N_BW=BW.size
@@ -400,7 +419,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             if BWi>0:
                 f_off[i]=np.sum(BW_vect_abs[0:i])+BWi/2-BWtot/2
                 test=smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
-                s_raw=s_raw+smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
+                s_raw=s_raw+smatrix[:,i]*np.exp(1j*2*np.pi*(self.Fc_gen+f_off[i])*t_vect)
 
                 #fig=plot_PSD2(test,100,Fs)
         #plt.grid()
@@ -439,7 +458,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.genMultiQAM()
 
         """
-
+        #pdb.set_trace()
         BW=self.BW
         BWP=self.BWP
         qam_type=self.QAM
@@ -1633,7 +1652,7 @@ def plot_PSD(x,a,*arg):
     plt.plot(f_plot/(10**6),y_plot)
     plt.grid()
     plt.title("Signal spectrum")
-    plt.show()
+    plt.show(block=False)
     return fig
 
 
@@ -1710,17 +1729,19 @@ if __name__=="__main__":
     #from  NR_signal_studio import *
     #from  NR_signal_studio.controller import controller as NR_signal_studio_controller
 
-    length=1024
+    #length=1024
     #method="multi"
     #method="single"
     #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
+    #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
     BWP=np.array([[[4,7,0,1]]])
+    #BW=np.array([400e6,400e6])
     BW=np.array([400e6])
     #mu=[0,0]
     #QAM="16QAM"
-    QAM="64QAM"
+    #QAM="64QAM"
     #QAM="256QAM"
-    #QAM="4QAM"
+    QAM="4QAM"
     #QAM="BPSK" # Not for downlink
     #bits=np.array([0,0,0,1]*3816)
 
@@ -1733,9 +1754,10 @@ if __name__=="__main__":
     #bits=np.random.randint(2,size=1710*4) 
     #in_bits=[bits]*len(BW)
     #in_bits =np.array([[bits2]])
-    #in_bits[0]=[]
     in_bits=np.array([["max"]])
+    #in_bits=np.array([["max"],['max']])
     osr=1
+    Fc=0#500e6
     if not hasattr(BW,"__len__") :
         a=5
     elif  hasattr(BW,"__len__") :
@@ -1745,7 +1767,9 @@ if __name__=="__main__":
         test.BWP=BWP
         test.QAM=QAM
         test.osr=osr
+        test.Fc_gen=Fc
         test.include_time_vector=1
+        test.in_bits=in_bits
         test.run_gen()
         test.run_dem()
         test.run_EVM()
