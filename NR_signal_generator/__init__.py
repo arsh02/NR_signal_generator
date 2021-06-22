@@ -46,7 +46,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     def __init__(self,*arg): # ,BW,osr,Nsymb,qam_type,bits
 
             self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-            self.proplist = [ 'BW','BWP','osr','QAM','in_bits' ];    # Properties that can be propagated from parent
+            self.proplist = [ 'BW','BWP','osr','QAM','in_bits','include_time_vector' ];    # Properties that can be propagated from parent
 
             self.IOS=Bundle()
             #self.IOS.Members['A']=IO() # Pointer for input data
@@ -1715,8 +1715,8 @@ if __name__=="__main__":
     #method="single"
     #BWP=np.array([[[0,14,0,1],[0,14,0,1]],[[0,14,0,1],[1,14,0,1],[2,14,0,1]]])  #[mu, symbols, BW_low(0...1),BW_high(0...1)>BW_low]
     BWP=np.array([[[4,7,0,1]]])
-    BW=np.array([200e6])
-    mu=[0,0]
+    BW=np.array([400e6])
+    #mu=[0,0]
     #QAM="16QAM"
     QAM="64QAM"
     #QAM="256QAM"
@@ -1727,25 +1727,35 @@ if __name__=="__main__":
     #bits=np.array(list(bits)*(int(240/4))) # same as ones in matlab nsymb 2 16qam
     #bits=np.array(list(bits)*(int(6000)))
     #bits=np.random.randint(2,size=1028*2) 
-    bits=np.random.randint(2,size=1710*6)  
-    bits2=np.random.randint(2,size=4752*6)
-    bits3=np.random.randint(2,size=3738*6)
+    #bits=np.random.randint(2,size=1710*6)  
+    #bits2=np.random.randint(2,size=4752*6)
+    #bits3=np.random.randint(2,size=3738*6)
     #bits=np.random.randint(2,size=1710*4) 
-    in_bits=[bits]*len(BW)
-    in_bits =np.array([[bits2]])
+    #in_bits=[bits]*len(BW)
+    #in_bits =np.array([[bits2]])
     #in_bits[0]=[]
+    in_bits=np.array([["max"]])
     osr=1
     if not hasattr(BW,"__len__") :
         a=5
     elif  hasattr(BW,"__len__") :
-        test=NR(BW,BWP,osr,QAM,in_bits)
+        test=NR_signal_generator()
+        test.IOS.Members['in_dem']=test.IOS.Members['out']
+        test.BW=BW
+        test.BWP=BWP
+        test.QAM=QAM
+        test.osr=osr
+        test.include_time_vector=1
+        test.run_gen()
+        test.run_dem()
+        test.run_EVM()
         a=np.transpose(np.vstack((test.s_struct["s"][:,0],test.s_struct["s"][:,1])))
         #np.savetxt('signal.csv',test.s_struct["s"],delimiter=',')
 
         plt.figure()
         plt.plot(test.s_struct["s"][:,0],test.s_struct["s"][:,1])
         plt.plot(test.s_struct["s"][:,0],test.s_struct["s"][:,2])
-        plt.show()
+        plt.show(block=False)
         print(test.EVM)
         for i in range(0,BW.size):
             for j in range(0,len(BWP[i])):
@@ -1757,6 +1767,7 @@ if __name__=="__main__":
                         plt.title("Carrier "+str(i+1)+", frame "+str(j+1))
                         plt.show(block=False)
     
-    meas(test,test.s_struct["Fs"])
+    #meas(test,test.s_struct["Fs"])
     a=plot_PSD(test,100,test.s_struct["Fs"])
     print("tst")
+    input()
