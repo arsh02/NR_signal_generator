@@ -161,7 +161,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
     def osr_based_on_Fc(self):
         #pdb.set_trace()
-        BW_vect_abs=np.abs(BW)
+        BW_vect_abs=np.abs(self.BW)
         BW_tot=np.sum(BW_vect_abs) # get total bandwidth (in Hz)
         Fs_estimate=np.ceil(BW_tot/2)
         req_fs=self.Fc_gen*2+Fs_estimate
