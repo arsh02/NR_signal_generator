@@ -258,8 +258,13 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         N_BW=BW.size
         cnstl=[]
         #t=np.arange(0,sign.size)/Fs # initialize time vector (for mixing)
-        t=sign[:,0]
-        s=sign[:,1]+1j*sign[:,2]
+        #pdb.set_trace()
+        if sign.shape[1]==2:
+            s=sign[:,0]+1j*sign[:,1]
+            t=t=np.arange(0,len(s))/self.s_struct["Fs"]
+        else:
+            t=sign[:,0]
+            s=sign[:,1]+1j*sign[:,2]
         # demodulate carriers
         for i in range(0,N_BW):
             BWi=BW[i]
@@ -1313,8 +1318,12 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             dl=self.NRparameters(mu=mu,BW=BW,osr=osr[n]) # general NR parameters
             Nsym_cp2 = N_symb_TOT - Nsym_cp1
             N_sampl = int(dl["Nofdm1"]*Nsym_cp1 + dl["Nofdm2"]*Nsym_cp2) # get total number of samples
-            sign=s[end_of_prev_sig:end_of_prev_sig+N_sampl]
-            end_of_prev_sig=end_of_prev_sig+N_sampl
+            if len(BWP)>1:
+                sign=s[end_of_prev_sig:end_of_prev_sig+N_sampl]
+                end_of_prev_sig=end_of_prev_sig+N_sampl
+            else:
+                sign=s
+                N_sampl=len(s)
             #if self.fil=="on":
             #    sign=self.NRfilter(mu,sign,BW,osr[n])
             N_slots=np.floor(N_symb_TOT/14) # number of slots (integer)
@@ -1332,6 +1341,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             # and looking for its maximum
             pad=np.pad(PSSt, (0,len(sign)-len(PSSt)), constant_values=0)
             xcmax=np.argmax(np.absolute(np.correlate(sign,pad,"full"))) 
+            #pdb.set_trace()
             # calculate ideal result of the cross-correlation maximum (see above)
             if N_symb_TOT==0:
                 print("ERROR")
@@ -1736,12 +1746,12 @@ if __name__=="__main__":
     #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
     BWP=np.array([[[4,7,0,1]]])
     #BW=np.array([400e6,400e6])
-    BW=np.array([400e6])
+    BW=np.array([200e6])
     #mu=[0,0]
     #QAM="16QAM"
-    #QAM="64QAM"
+    QAM="64QAM"
     #QAM="256QAM"
-    QAM="4QAM"
+    #QAM="4QAM"
     #QAM="BPSK" # Not for downlink
     #bits=np.array([0,0,0,1]*3816)
 
@@ -1757,20 +1767,24 @@ if __name__=="__main__":
     in_bits=np.array([["max"]])
     #in_bits=np.array([["max"],['max']])
     osr=1
-    Fc=0#500e6
+    Fc=0#1e9
     if not hasattr(BW,"__len__") :
         a=5
     elif  hasattr(BW,"__len__") :
         test=NR_signal_generator()
-        test.IOS.Members['in_dem']=test.IOS.Members['out']
+        #test.IOS.Members['in_dem']=test.IOS.Members['out']
         test.BW=BW
         test.BWP=BWP
         test.QAM=QAM
         test.osr=osr
         test.Fc_gen=Fc
-        test.include_time_vector=1
+        #test.include_time_vector=1
         test.in_bits=in_bits
         test.run_gen()
+        #pdb.set_trace()
+        rand=np.random.rand(1000,2)/10000
+         
+        test.IOS.Members['in_dem'].Data=np.vstack([rand,test.IOS.Members['out'].Data])
         test.run_dem()
         test.run_EVM()
         a=np.transpose(np.vstack((test.s_struct["s"][:,0],test.s_struct["s"][:,1])))
