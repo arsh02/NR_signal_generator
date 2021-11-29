@@ -81,7 +81,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.IOS.Members['control_write']= IO() 
             self.fil="on"
             self.equalizer="on"
-            self.fil_len=100          
+            self.fil_len=100 
+            self.norm="max"             # max = normalize I & Q separately, amp = normalize amplitude to one
+                                        
 
 
             if len(arg)>=1:
@@ -440,7 +442,11 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #plt.grid()
         #plt.title("Second frame")
         #plt.show()
-        s=self.normalize(x=s_raw,opt="max",k=1) # normalize final signal to 1
+        if (self.norm == "max"):
+            s=self.normalize(x=s_raw,opt="max",k=1) # normalize final signal to 1
+        elif (self.norm == "amp"):
+            s=self.normalize(x=s_raw,opt="amp",k=1) # normalize final signal to 1
+
         #s=s_raw
         output_format=np.transpose(np.vstack((t_vect, np.real(s),np.imag(s))))
         out={
@@ -1193,6 +1199,11 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             test_matrix=np.concatenate((np.absolute(np.real(x)),np.absolute(np.imag(x))))
             max_value=test_matrix.max()
             y=k*x/max_value
+
+        elif opt == "amp":
+            amp = np.sqrt((np.real(x)**2) + (np.imag(x)**2))
+            max_amp = max(amp)
+            y = k*x/max_amp
 
         elif opt=="pow":
             pow=(np.absolute(x)**2).sum()/len(x)
