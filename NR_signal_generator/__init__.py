@@ -107,7 +107,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
         self.cnstl, self.gen_bits=self.genMultiQAM()
-        self.osr_based_on_Fc()
+        if self.Fc_gen != 0:
+            self.osr_based_on_Fc()
         self.s_struct, self.f_off=self.genMultiNRdownlink()
         if self.include_time_vector==1:
             self.IOS.Members['out'].Data=self.s_struct["s"] # output signal, matrix with  columns time, I signal, Q signal
