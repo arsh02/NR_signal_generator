@@ -74,7 +74,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.include_time_vector=0
             self.Fc_gen=0
 
-
+            self.BW_conf=0
+            self.ACLR_BW=0
             self.model='py';             # Can be set externally, but is not propagated
             self.par= False              # By default, no parallel processingi
             self.queue= []               # By default, no parallel processing
@@ -572,10 +573,14 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         SCS=2**mu*15e3
         
         min_BW=20*SCS*12
-        
+         
 
         RB=self.spline_inter(mu=mu,BW=BW)
-        
+        self.BW_conf=RB*12*SCS
+        temp1=[0,5e6,10e6,15e6,20e6,25e6,40e6,50e6,60e6,80e6,100e6,200e6,400e6]
+        temp2=[0, 25*12*15e3, 52*12*15e3, 79*12*15e3, 106*12*15e3, 133*12*15e3, 216*12*15e3, 270*12*15e3,  162*12*30e3,  217*12*30e3,  273*12*30e3,   264*12*60e3,  264*12*120e3, ]
+        if BW in temp1:
+            self.ACLR_BW=temp2[np.where(temp1==BW)[0][0]]
         if BW<min_BW:
             raise Exception("Width of selected BWP is too small for selected mu")
             return None
