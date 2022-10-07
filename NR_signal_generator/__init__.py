@@ -327,7 +327,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             sub_NFFT=[]
             slen=[]
             sub_fs=[]
-            if BW[i]>0:
+            if BW[i]!=0:
                     
                 if hasattr(BWP[i],"__len__") :
                     for j in range(0,len(BWP[i])):
@@ -338,12 +338,12 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                             raise Exception("Wrong BW of BWP")
                             return None, None
 
-                        sub_NFFT.append(up["NFFT"])
                         sub_fs.append(up["Fs"])
                         LCM=np.lcm(LCM,int(up["Fs"]))
-                        N_ofdm1=np.ceil(BWP[i][j][1]/(7*2**BWP[i][j][0]))
-                        slen.append(N_ofdm1*up["Nofdm1"]+up["Nofdm2"]*(BWP[i][j][1]-N_ofdm1))
-
+                        if BW[i]>0:
+                            sub_NFFT.append(up["NFFT"])
+                            N_ofdm1=np.ceil(BWP[i][j][1]/(7*2**BWP[i][j][0]))
+                            slen.append(N_ofdm1*up["Nofdm1"]+up["Nofdm2"]*(BWP[i][j][1]-N_ofdm1))
                         if up["Fs"]>maxsf:
                             maxsf=up["Fs"]
 
@@ -353,7 +353,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                     up2=self.NRparameters(mu=mu[i],BW=BW_of_BWP)
                     NFFT.append(up2["NFFT"])
                     LCM=np.lcm(LCM,int(up2["NFFT"]))
-                    if up2["Fs"]>macsf:
+                    if up2["Fs"]>maxsf:
                         maxsf=up2["Fs"]
             else:
                 sub_fs.append(0)
@@ -388,6 +388,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                     sub_len.append(osr[ind]*slength[i][j])
                     ind+=1
                 max_len.append(sum(sub_len))
+            else:
+                ind+=1
            
         max_len=max(max_len)
         slength=max_len
@@ -414,6 +416,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 osr_ind=int(osr_ind+len(BWP[i]))
             else:
                 cnstlmatrix.append([])
+                osr_ind=int(osr_ind+len(BWP[i]))
  
         s_raw=np.zeros(int(slength+self.fil_len*max(osr)),complex)
         BWtot=np.sum(BW_vect_abs) # get total bandwidth (in Hz)
@@ -427,6 +430,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             
             if BWi>0:
                 f_off[i]=np.sum(BW_vect_abs[0:i])+BWi/2-BWtot/2
+                #f_off[i]=
                 test=smatrix[:,i]*np.exp(1j*2*np.pi*f_off[i]*t_vect)
                 s_raw=s_raw+smatrix[:,i]*np.exp(1j*2*np.pi*(self.Fc_gen+f_off[i])*t_vect)
 
