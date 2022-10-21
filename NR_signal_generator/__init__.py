@@ -106,7 +106,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #self.qam_type=self.IOS.Members['D'].Data # Modulation type (BPSK (Not in LTE standard), 4QAM, 16QAM, 64QAM or 256QAM)
         #self.bits=self.IOS.Members['E'].Data # Inputdata as binary list
         if not hasattr(self.BW,"__len__") :
-            self.BW=[self.BW]
+            self.BW=np.array([self.BW])
+        if not hasattr(self.BW,"size") :
+            self.BW=np.array([self.BW])
+
         self.cnstl, self.gen_bits=self.genMultiQAM()
         if self.Fc_gen != 0:
             self.osr_based_on_Fc()
@@ -487,7 +490,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         BWP=self.BWP
         qam_type=self.QAM
         bits=self.in_bits
-
+        
         N_BW=BW.size
         cnstl=[]
         gen_bits=[]
@@ -1281,7 +1284,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         Fc=BW/2 # center of transition bandwidth
         t_vect=np.arange(0,len(raw_vector))/Fs
         # filter NR signal with circular convolution
-
+        #pdb.set_trace()
         b=sig.remez(int(order+1),[0,Fc-dF,Fc+dF,0.5*Fs],[1,0],Hz=int(Fs)) 
         #plt.figure()
         #plt.plot(b)
