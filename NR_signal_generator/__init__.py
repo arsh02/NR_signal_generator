@@ -878,7 +878,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         elif qam_type=="256QAM":
             M=256
             if bits=="max":
-                bbits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
+                bits=np.random.randint(2,size=int(np.log2(M)*Ncnstl))
 
             if  len(bits)>np.log2(M)*Ncnstl:
                  raise Exception("Not enough OFDM symbols. Max "+str(int(np.log2(M)*Ncnstl))+" bits or "+str(Ncnstl)+ " constellation points")
