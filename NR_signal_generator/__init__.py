@@ -82,7 +82,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.IOS.Members['control_write']= IO() 
             self.fil="on"
             self.equalizer="on"
-            self.fil_len=100 
+
+            self.fil_len=0#100 
             self.norm="max"             # max = normalize I & Q separately, amp = normalize amplitude to one
                                         
 
@@ -399,7 +400,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                     ind+=1
                 max_len.append(sum(sub_len))
             else:
-                ind+=1
+                qind+=1
            
         max_len=max(max_len)
         slength=max_len
@@ -418,9 +419,14 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
                 s=np.concatenate(out["s"])
                 self.testvar=s
+                #pdb.set_trace()
                 if self.fil=='on': 
                     s=np.pad(s,(0,(int(slength)-len(s))),constant_values=0) 
                     s=self.NRfilter(Fs=Fs,raw_vector=s,BW=BWi,osr=max(osr[osr_ind:int(osr_ind+len(BWP[i]))]))
+                #pdb.set_trace()
+                if len(s)>len(smatrix):
+                    zeros_matrix=np.zeros((len(s)-len(smatrix),np.shape(smatrix)[1]))
+                    smatrix=np.vstack([smatrix,zeros_matrix])
                 smatrix[0:len(s),i]=self.normalize(x=s,opt="max",k=1)
                 #smatrix[0:len(s),i]=s
                 osr_ind=int(osr_ind+len(BWP[i]))
@@ -601,8 +607,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         if BW<min_BW:
             raise Exception("Width of selected BWP is too small for selected mu")
             return None
-        NFFT = 2**np.ceil(np.log2(RB*12/0.85))    # FFT size
+        NFFT = 2**np.ceil(np.log2(RB*12/0.9))    # FFT size
+        #pdb.set_trace()
         NFFT=max(128,NFFT)
+        #NFFT=4096
         Tc=1/(15e3*2**mu*NFFT)
         Ts=1/(15e3*2048)
         k=Ts/Tc
@@ -1235,6 +1243,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         elif opt=="totpow":
             """TBD if needed"""
         return y
+    def find_filt(self,**kwargs):
+        pass
+
+
 
     def NRfilter(self,**kwargs):
         """ Method for filtering signal.
@@ -1267,11 +1279,12 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         else:
             osr=1
         # select filter parameters
-        fac=1
+        #fac=1
         #fac=BW/150e6
-        order=self.fil_len*np.ceil(osr*fac) # filter order
+        #order=self.fil_len*np.ceil(osr*fac) # filter order
 
         dF=0
+        #pdb.set_trace()
         for mu in range(0,5):
             try:
                 up=self.NRparameters(mu=(4-mu),BW=BW)
@@ -1279,22 +1292,80 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                     dF=(up["RB"])*12*15e3*2**(4-mu)
             except:
                 continue
+        #pdb.set_trace()
         dF=(BW-dF)*0.5
         
         Fc=BW/2 # center of transition bandwidth
         t_vect=np.arange(0,len(raw_vector))/Fs
         # filter NR signal with circular convolution
         #pdb.set_trace()
-        b=sig.remez(int(order+1),[0,Fc-dF,Fc+dF,0.5*Fs],[1,0],Hz=int(Fs)) 
-        #plt.figure()
-        #plt.plot(b)
-        #plt.show()
-        #w, h = sig.freqz(b, [1], worN=2000)
-        #fig = plt.figure()
-        #ax = fig.add_subplot(111)
-        #ax.plot(0.5*Fs*w/np.pi, 20*np.log10(np.abs(h)))
-        #ax.set_xlim(0, 0.5*Fs)
-        #plt.show()
+        #order=200
+        
+        ripple_dB=-1
+        att_dB=-80
+        #ripple=ripple_dB
+        #att=att_dB
+        ripple=10**(ripple_dB/20)
+        att=10**(att_dB/20)
+        #pdb.set_trace()
+        D=(0.005309*(np.log10(ripple))**2+0.07114*(np.log10(ripple))-0.4761)*(np.log10(att))-(0.00266*(np.log10(ripple))**2+0.5941*(np.log10(ripple))+0.4278)
+        f=11.012+0.51244*(np.log10(ripple)-np.log10(att))
+        ord_approx=(D-f*(dF/Fs)**2)/(dF/Fs)+1  #Herrmann
+        ord_approx2=(-20*np.log10(np.sqrt(ripple*att))-13)/(14.6*dF/Fs)+1
+
+        mid=(ord_approx+ord_approx2)/2
+        N_min=max(20,int(mid-100))
+        N_max=int(mid+100)
+        print(ord_approx)
+        print(ord_approx2)
+        sb_max_dB=-80
+        sb_max=10**(sb_max_dB/20)
+        #pdb.set_trace()
+        #if int(ord_approx)%2!=0:
+        #    ord_approx+=1
+        #if int(ord_approx2)%2!=0:
+        #    ord_approx2+=1
+        test=N_min
+        sb_best=1
+        for ord in range(N_min,N_max):
+            try:
+                b=sig.remez(int(ord+1),[0,Fc-dF,Fc+dF,0.5*Fs],[1,0],Hz=int(Fs)) 
+                #order=ord
+                #plt.figure()
+                #plt.plot(b)
+                #plt.show()
+                w, h = sig.freqz(b, [1], worN=2000,fs=Fs)
+                idx=np.argwhere(w>((Fc+dF)))[0][0]
+                sb=max(np.abs(h[idx:]))
+                if sb<sb_best:
+                    sb_best=sb
+                if sb<=sb_max:
+                    order=ord
+                    self.fil_len=ord
+                    break
+                #fig = plt.figure()
+                #ax = fig.add_subplot(111)
+                #ax.plot(w, 20*np.log10(np.abs(h)))
+                #ax.plot(0.5*Fs*w/np.pi, 20*np.log10(np.abs(h)))
+                #ax.set_xlim(0, 0.5*Fs)
+                #plt.title(str(BW/1e6)+", "+str(ord))
+                #plt.show(block=False)
+                #if ord >=test+20:
+                #    pdb.set_trace()
+                #    test=ord
+                #    a=6
+
+            except:
+                pass
+        #pdb.set_trace()
+        fig = plt.figure()
+        ax = fig.add_subplot(111)
+        ax.plot(w, 20*np.log10(np.abs(h)))
+        ax.set_xlim(0, 0.5*Fs)
+        plt.title(BW/1e6)
+        plt.show(block=False)
+        #pdb.set_trace()
+
         bb=b
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
         #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
@@ -1780,7 +1851,7 @@ if __name__=="__main__":
     #BWP=np.array([[[4,7,0,1]],[[4,7,0,1]]])
     BWP=np.array([[[4,7,0,1]]])
     #BW=np.array([400e6,400e6])
-    BW=np.array([200e6])
+    BW=np.array([150e6])
     #mu=[0,0]
     #QAM="16QAM"
     QAM="64QAM"
