@@ -1358,12 +1358,12 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             except:
                 pass
         #pdb.set_trace()
-        fig = plt.figure()
-        ax = fig.add_subplot(111)
-        ax.plot(w, 20*np.log10(np.abs(h)))
-        ax.set_xlim(0, 0.5*Fs)
-        plt.title(BW/1e6)
-        plt.show(block=False)
+        #fig = plt.figure()
+        #ax = fig.add_subplot(111)
+        #ax.plot(w, 20*np.log10(np.abs(h)))
+        #ax.set_xlim(0, 0.5*Fs)
+        #plt.title(BW/1e6)
+        #plt.show(block=False)
         #pdb.set_trace()
 
         bb=b
