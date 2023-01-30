@@ -1316,8 +1316,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         mid=(ord_approx+ord_approx2)/2
         N_min=max(20,int(mid-100))
         N_max=int(mid+100)
-        print(ord_approx)
-        print(ord_approx2)
+        #print(ord_approx)
+        #print(ord_approx2)
         sb_max_dB=-80
         sb_max=10**(sb_max_dB/20)
         #pdb.set_trace()
@@ -1327,15 +1327,19 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #    ord_approx2+=1
         test=N_min
         sb_best=1
+        att_freq=Fc+dF
+        if att_freq>Fs/2:
+            att_freq=Fc
+            
         for ord in range(N_min,N_max):
             try:
-                b=sig.remez(int(ord+1),[0,Fc-dF,Fc+dF,0.5*Fs],[1,0],Hz=int(Fs)) 
+                b=sig.remez(int(ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],Hz=int(Fs)) 
                 #order=ord
                 #plt.figure()
                 #plt.plot(b)
                 #plt.show()
                 w, h = sig.freqz(b, [1], worN=2000,fs=Fs)
-                idx=np.argwhere(w>((Fc+dF)))[0][0]
+                idx=np.argwhere(w>((att_freq)))[0][0]
                 sb=max(np.abs(h[idx:]))
                 if sb<sb_best:
                     sb_best=sb
