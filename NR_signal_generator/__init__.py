@@ -1294,10 +1294,14 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #    ord_approx2+=1
         test=N_min
         sb_best=1
-        att_freq=Fc+dF
+        att_freq=(Fs/2)-((Fs/2-(Fc-dF))*(3/4))
+        #pdb.set_trace()
         if att_freq>Fs/2:
             att_freq=Fc
-            
+        
+        found = 0
+        N_max= N_max*8
+
         for ord in range(N_min,N_max):
             try:
                 b=sig.remez(int(ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],Hz=int(Fs)) 
@@ -1309,15 +1313,36 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 idx=np.argwhere(w>((att_freq)))[0][0]
                 sb=max(np.abs(h[idx:]))
                 if sb<sb_best:
+                    best_ord = ord
                     sb_best=sb
                 if sb<=sb_max:
+                    found = 1
                     order=ord
                     self.fil_len=ord
                     break
                
             except:
                 pass
+<<<<<<< HEAD
        
+=======
+        
+        if (found == 0):
+            b=sig.remez(int(best_ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],Hz=int(Fs))
+            w, h = sig.freqz(b, [1], worN=2000,fs=Fs)
+            order = best_ord
+            self.fil_len = order
+
+        ##pdb.set_trace()
+        #fig = plt.figure()
+        #ax = fig.add_subplot(111)
+        #ax.plot(w, 20*np.log10(np.abs(h)))
+        #ax.set_xlim(0, 0.5*Fs)
+        #plt.title(BW/1e6)
+        #plt.show(block=False)
+        #pdb.set_trace()
+
+>>>>>>> a7496aa (Test narrowband)
         bb=b
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
         #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
@@ -1577,7 +1602,6 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         dem=kwargs.get('dem')
 
         
-
         Nsc,N_symb=cnstl.shape # get some info from constellation matrix dimensions
         mu=BWP[0]
         if dem==[]:
@@ -1622,8 +1646,13 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         rxDataSymbols_nzero = rxDataSymbols_vect[np.argwhere(rxDataSymbols_vect)]
         refDataSymbols_nzero = refDataSymbols_vect[np.argwhere(refDataSymbols_vect)]
         # normalize constellation powers
+<<<<<<< HEAD
         rxDataSymbols = self.normalize(x=rxDataSymbols_nzero, opt='pow', k=1);
         refDataSymbols = self.normalize(x=refDataSymbols_nzero, opt='pow', k=1);
+=======
+        rxDataSymbols = self.normalize(x = rxDataSymbols_nzero, opt='pow', k=1);
+        refDataSymbols= self.normalize(x = refDataSymbols_nzero,opt='pow', k=1);
+>>>>>>> a7496aa (Test narrowband)
         #rxDataSymbols = rxDataSymbols_nzero
         #refDataSymbols = refDataSymbols_nzero
 
@@ -1645,12 +1674,17 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #Shape the vectors: time is row observation is column
         reference.shape=(-1,1)
         received.shape=(-1,1)
-
+        
         #RMS for Scaling
         rmsref=np.std(reference)
         rmsreceived=np.std(received)
+<<<<<<< HEAD
         #pdb.set_trace()
         EVM=(np.mean(np.mean(np.abs(received-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))**(1/2)
+=======
+        #EVM=np.sqrt(np.mean((np.abs(received-reference)/max(abs(reference)))**2)/np.mean((np.abs(reference)/max(abs(reference)))**2))
+        EVM=np.sqrt(np.mean((np.abs(received-reference))**2)/np.mean((np.abs(reference))**2))
+>>>>>>> a7496aa (Test narrowband)
 
         
         return EVM, rxDataSymbols
