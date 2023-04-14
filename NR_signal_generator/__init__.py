@@ -38,6 +38,8 @@ import numpy as np
 import scipy.signal as sig
 from scipy import interpolate as inter
 import matplotlib.pyplot as plt
+from plot_PSD import plot_PSD
+
 class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     @property
     def _classfile(self):
@@ -1374,7 +1376,13 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
         #s_fil=np.fft.ifft(np.fft.fft(raw_vector,len(raw_vector))*np.fft.fft(bb,len(raw_vector)))
         s_fil=np.convolve(raw_vector.reshape((-1,1))[:,0],bb,mode='full').reshape((-1,1))
-
+        #pdb.set_trace()
+        #_,a=plot_PSD(signal=raw_vector.reshape((-1,1))[:,0],
+        #            Fc=0,Fs=Fs,
+        #            BW=BW,double_sided=True,
+        #            legend='raw',
+        #            zoom_plt = 1,f_span=BW*6,no_plot=0)
+        #pdb.set_trace()
         # compensate group delay (order/2)
         s_out=np.concatenate((s_fil[int(order/2):],s_fil[0:int(order/2)]))
         #s_out=s_fil
@@ -1676,10 +1684,11 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         rxDataSymbols_nzero = rxDataSymbols_vect[np.argwhere(rxDataSymbols_vect)]
         refDataSymbols_nzero = refDataSymbols_vect[np.argwhere(refDataSymbols_vect)]
         # normalize constellation powers
-        #rxDataSymbols = self.normalize(rxDataSymbols_nzero, 'pow', 1);
-        #refDataSymbols = self.normalize(refDataSymbols_nzero, 'pow', 1);
-        rxDataSymbols = rxDataSymbols_nzero
-        refDataSymbols = refDataSymbols_nzero
+        #pdb.set_trace()
+        rxDataSymbols = self.normalize(x=rxDataSymbols_nzero, opt='pow', k=1);
+        refDataSymbols = self.normalize(x=refDataSymbols_nzero, opt='pow', k=1);
+        #rxDataSymbols = rxDataSymbols_nzero
+        #refDataSymbols = refDataSymbols_nzero
 
         # calculate EVM using Matlab's built-in functions
         #Copied from https://github.com/TheSDK-blocks/f2_testbench/blob/master/f2_testbench/analyzers_mixin.py
@@ -1703,6 +1712,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #RMS for Scaling
         rmsref=np.std(reference)
         rmsreceived=np.std(received)
+        #pdb.set_trace()
         EVM=(np.mean(np.mean(np.abs(received-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))**(1/2)
 
         
@@ -1724,55 +1734,55 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         # and after 'initdone' is set to 1 by controller
         self.iofile_bundle.Members['out'].verilog_io_condition_append(cond='&& initdone')
 
-def plot_PSD(x,a,*arg):
-    if len(arg)>=1:
-        Fs=int(arg[0])
-        s=x.s_struct["s"]
-        s=s[:,1]+1j*s[:,2]
-        BW=x.BW[0]
-    else:
-        Fs = int(x.s_struct["Fs"])
-        s=x.s_struct["s"]
-        s=s[:,1]+1j*s[:,2]
-        BW=x.BW
-    
-
-
-    #s=x.NRfilter(Fs,s,BW,x.osr)
-    Lsegm_perc = 10
-    Fs_given = 0
-    plot_color = 'k'
-    win_type = 'tukey'
-    param = 0.1
-    overlap_perc = 50
-
-    Fs_given = 1
-    
-    fmin = -Fs/2
-    fmax = Fs/2
-
-    Lsegm_perc = a
-    a=len(s)
-    Lsegm = round(len(s)*Lsegm_perc/100)
-    noverlap = round(Lsegm * overlap_perc/100)
-    win=sig.tukey(Lsegm,param)
-    f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
-    
-    y=10*np.log10(Pxx/max(Pxx))
-
-
-    
-    L = len(f)
-    n1 = round((L-1)/Fs*fmin + (L+1)/2)
-    n2 = round((L-1)/Fs * fmax + (L+1)/2)
-    f_plot = f[n1-1:n2]
-    y_plot = y[n1-1:n2]
-    fig=plt.figure()
-    plt.plot(f_plot/(10**6),y_plot)
-    plt.grid()
-    plt.title("Signal spectrum")
-    plt.show(block=False)
-    return fig
+#def plot_PSD(x,a,*arg):
+#    if len(arg)>=1:
+#        Fs=int(arg[0])
+#        s=x.s_struct["s"]
+#        s=s[:,1]+1j*s[:,2]
+#        BW=x.BW[0]
+#    else:
+#        Fs = int(x.s_struct["Fs"])
+#        s=x.s_struct["s"]
+#        s=s[:,1]+1j*s[:,2]
+#        BW=x.BW
+#    
+#
+#
+#    #s=x.NRfilter(Fs,s,BW,x.osr)
+#    Lsegm_perc = 10
+#    Fs_given = 0
+#    plot_color = 'k'
+#    win_type = 'tukey'
+#    param = 0.1
+#    overlap_perc = 50
+#
+#    Fs_given = 1
+#    
+#    fmin = -Fs/2
+#    fmax = Fs/2
+#
+#    Lsegm_perc = a
+#    a=len(s)
+#    Lsegm = round(len(s)*Lsegm_perc/100)
+#    noverlap = round(Lsegm * overlap_perc/100)
+#    win=sig.tukey(Lsegm,param)
+#    f,Pxx=sig.welch(s,Fs,win,Lsegm,noverlap=noverlap,detrend=False)
+#    
+#    y=10*np.log10(Pxx/max(Pxx))
+#
+#
+#    
+#    L = len(f)
+#    n1 = round((L-1)/Fs*fmin + (L+1)/2)
+#    n2 = round((L-1)/Fs * fmax + (L+1)/2)
+#    f_plot = f[n1-1:n2]
+#    y_plot = y[n1-1:n2]
+#    fig=plt.figure()
+#    plt.plot(f_plot/(10**6),y_plot)
+#    plt.grid()
+#    plt.title("Signal spectrum")
+#    plt.show(block=False)
+#    return fig
 
 
 def plot_PSD2(x,a,*arg):
