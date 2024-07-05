@@ -72,7 +72,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
             self.in_bits = np.array([["max"]])
 
-            self.seed=0
+            self.seed=2
             self.include_time_vector=0
             self.Fc_gen=0
 
@@ -142,7 +142,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         
         if self.model=='py':
             self.main_gen()
-
+            np.random.seed(190)
         #del self.iofile_bundle
 
 
@@ -264,7 +264,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.demMultiNRdownlink()
 
         """
-
+        #pdb.set_trace()
         sign=self.rec_sig
         BW=self.BW
         BWP=self.BWP
@@ -1647,13 +1647,16 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         rxDataSymbols = self.normalize(x = rxDataSymbols_nzero, opt='pow', k=1);
         refDataSymbols= self.normalize(x = refDataSymbols_nzero,opt='pow', k=1);
-
-        #rxDataSymbols = rxDataSymbols_nzero
-        #refDataSymbols = refDataSymbols_nzero
-
-        # calculate EVM using Matlab's built-in functions
-        #Copied from https://github.com/TheSDK-blocks/f2_testbench/blob/master/f2_testbench/analyzers_mixin.py
         
+        #pow=(np.absolute(x)**2).sum()/len(x)
+        #y=k*x/np.sqrt(pow)
+
+        ##rxDataSymbols = rxDataSymbols_nzero
+        ##refDataSymbols = refDataSymbols_nzero
+
+        ## calculate EVM using Matlab's built-in functions
+        ##Copied from https://github.com/TheSDK-blocks/f2_testbench/blob/master/f2_testbench/analyzers_mixin.py
+        #pdb.set_trace() 
         reference=refDataSymbols
         received=rxDataSymbols
         
