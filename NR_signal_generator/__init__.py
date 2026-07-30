@@ -72,7 +72,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             #self.in_bits = np.array([[np.random.randint(2,size=4752*6)]])
             self.in_bits = np.array([["max"]])
 
-            self.seed=2
+            self.seed=37  #37 is used for measurements 
             self.include_time_vector=0
             self.Fc_gen=0
 
@@ -142,7 +142,6 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         
         if self.model=='py':
             self.main_gen()
-            np.random.seed(190)
         #del self.iofile_bundle
 
 
@@ -239,7 +238,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             EVM_BWP=np.zeros(N_BWP)
             rxDataSymbols_BWP=[]
             for j in range(0,N_BWP):
-                if cnstl[i][j]!=[]:
+                if not cnstl[i][j].size ==0:
                     EVM1,rxDataSymbols1=self.measEVMdownlink(BW=BW[i],BWP=BWP[i][j],cnstl=cnstl[i][j],dem=dem[i][j])
                     EVM_BWP[j]=EVM1
                     rxDataSymbols_BWP.append(rxDataSymbols1)
@@ -264,7 +263,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             self.demMultiNRdownlink()
 
         """
-        #pdb.set_trace()
+
         sign=self.rec_sig
         BW=self.BW
         BWP=self.BWP
@@ -1264,7 +1263,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 continue
         dF=(BW-dF)*0.5
         
-        Fc=BW/2 # center of transition bandwidth
+        #Fc=BW/2 # center of transition bandwidth
+        Fc=BW*0.55 # center of transition bandwidth
         t_vect=np.arange(0,len(raw_vector))/Fs
         # filter NR signal with circular convolution
         #order=200
@@ -1300,11 +1300,12 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             att_freq=Fc
         
         found = 0
-        N_max= N_max*8
+        #N_max= N_max*8
+        #pdb.set_trace()
 
         for ord in range(N_min,N_max):
             try:
-                b=sig.remez(int(ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],Hz=int(Fs)) 
+                b=sig.remez(int(ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],fs=int(Fs)) 
                 #order=ord
                 #plt.figure()
                 #plt.plot(b)
@@ -1326,7 +1327,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         
         if (found == 0):
-            b=sig.remez(int(best_ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],Hz=int(Fs))
+            b=sig.remez(int(best_ord+1),[0,Fc-dF,att_freq,0.5*Fs],[1,0],fs=int(Fs))
             w, h = sig.freqz(b, [1], worN=2000,fs=Fs)
             order = best_ord
             self.fil_len = order
@@ -1339,7 +1340,6 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #plt.title(BW/1e6)
         #plt.show(block=False)
         #pdb.set_trace()
-
 
         bb=b
         #bb=np.pad(b,(0,len(raw_vector)-len(b)),constant_values=0)
@@ -1602,7 +1602,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         
         Nsc,N_symb=cnstl.shape # get some info from constellation matrix dimensions
         mu=BWP[0]
-        if dem==[]:
+        if dem.size ==0:
             return 0,0
         Nsc_rx, N_symb_rx = dem.shape
         if Nsc!=Nsc_rx or   N_symb!=N_symb_rx:
@@ -1647,16 +1647,13 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         rxDataSymbols = self.normalize(x = rxDataSymbols_nzero, opt='pow', k=1);
         refDataSymbols= self.normalize(x = refDataSymbols_nzero,opt='pow', k=1);
+
+        #rxDataSymbols = rxDataSymbols_nzero
+        #refDataSymbols = refDataSymbols_nzero
+
+        # calculate EVM using Matlab's built-in functions
+        #Copied from https://github.com/TheSDK-blocks/f2_testbench/blob/master/f2_testbench/analyzers_mixin.py
         
-        #pow=(np.absolute(x)**2).sum()/len(x)
-        #y=k*x/np.sqrt(pow)
-
-        ##rxDataSymbols = rxDataSymbols_nzero
-        ##refDataSymbols = refDataSymbols_nzero
-
-        ## calculate EVM using Matlab's built-in functions
-        ##Copied from https://github.com/TheSDK-blocks/f2_testbench/blob/master/f2_testbench/analyzers_mixin.py
-        #pdb.set_trace() 
         reference=refDataSymbols
         received=rxDataSymbols
         
@@ -1679,7 +1676,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #pdb.set_trace()
         #EVM=(np.mean(np.mean(np.abs(received-reference)**2,axis=0)/np.mean(np.abs(reference)**2,axis=0)))**(1/2)
         EVM=np.sqrt(np.mean((np.abs(received-reference)/max(abs(reference)))**2)/np.mean((np.abs(reference)/max(abs(reference)))**2))
-        #EVM=np.sqrt(np.mean((np.abs(received-reference))**2)/np.mean((np.abs(reference))**2))
+        #EVM= np.sqrt(np.mean(np.abs(received-reference)**2))/np.mean(np.abs(reference))
         
         return EVM, rxDataSymbols
         
