@@ -39,6 +39,11 @@ import scipy.signal as sig
 from scipy import interpolate as inter
 import matplotlib.pyplot as plt
 from plot_PSD import plot_PSD
+from .nr_ofdm_symbols import (
+    NR_SYMBOLS_PER_SLOT_OPTIONS,
+    bwp_symbols_per_slot,
+    validate_bwp_list,
+)
 
 class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     @property
@@ -48,7 +53,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
     def __init__(self,*arg): # ,BW,osr,Nsymb,qam_type,bits
 
             self.print_log(type='I', msg='Inititalizing %s' %(__name__)) 
-            self.proplist = [ 'BW','BWP','osr','QAM','in_bits','include_time_vector','Fc_gen' ];    # Properties that can be propagated from parent
+            self.proplist = [ 'BW','BWP','osr','QAM','in_bits','include_time_vector','Fc_gen','symbols_per_slot' ];    # Properties that can be propagated from parent
 
             self.IOS=Bundle()
             #self.IOS.Members['A']=IO() # Pointer for input data
@@ -66,6 +71,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             #self.IOS.Members['U']= IO()# Pointer for output data
 
             self.BWP = np.array([[[4,7,0,1]]])
+            # 3GPP TS 38.211: 14 (normal CP), 12 (extended CP, mu=2); optional 16 for tests.
+            # Override per BWP with a fifth field, or set this instance default.
+            self.symbols_per_slot = 14
             self.QAM = "64QAM"
             self.osr = 1
             self.BW = np.array([200e6])
@@ -102,12 +110,16 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
 
 
+    def _symbols_per_slot(self, bwp):
+        return bwp_symbols_per_slot(bwp, default=self.symbols_per_slot)
+
     def main_gen(self):
         #self.BW=self.IOS.Members['A'].Data # Bandwidth as int 5-400 MHz. Negative BW leaves gap with selected width
         #self.osr=self.IOS.Members['B'].Data # Oversampling ratio (integer)
         #self.BWP=self.IOS.Members['C'].Data # List of bandwidth parts per carrier
         #self.qam_type=self.IOS.Members['D'].Data # Modulation type (BPSK (Not in LTE standard), 4QAM, 16QAM, 64QAM or 256QAM)
         #self.bits=self.IOS.Members['E'].Data # Inputdata as binary list
+        validate_bwp_list(self.BWP, default_symbols_per_slot=self.symbols_per_slot)
         if not hasattr(self.BW,"__len__") :
             self.BW=np.array([self.BW])
         if not hasattr(self.BW,"size") :
@@ -147,6 +159,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
     def main_dem(self):
         self.rec_sig=self.IOS.Members['in_dem'].Data # Input signal as matrix descibed in main_gen()      
+        validate_bwp_list(self.BWP, default_symbols_per_slot=self.symbols_per_slot)
         if not hasattr(self.BW,"__len__") :
             self.BW=[self.BW]
         self.dem=self.demMultiNRdownlink()
@@ -351,7 +364,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                         LCM=np.lcm(LCM,int(up["Fs"]))
                         if BW[i]>0:
                             sub_NFFT.append(up["NFFT"])
-                            N_ofdm1=np.ceil(BWP[i][j][1]/(7*2**BWP[i][j][0]))
+                            n_slot_sym=self._symbols_per_slot(BWP[i][j])
+                            N_ofdm1=np.ceil(BWP[i][j][1]/n_slot_sym)
                             slen.append(N_ofdm1*up["Nofdm1"]+up["Nofdm2"]*(BWP[i][j][1]-N_ofdm1))
                         if up["Fs"]>maxsf:
                             maxsf=up["Fs"]
@@ -687,6 +701,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 Number of OFDM symbols
             RB : integer
                 Number of used Resource Blocks
+            symbols_per_slot : integer, optional
+                OFDM symbols per slot (3GPP: 12 or 14; optional 16). Default 14.
 
             Example
             -------
@@ -697,6 +713,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         N_ID_cell=kwargs.get('N_ID_cell')
         Nsymb=kwargs.get('Nsymb')
         RB=kwargs.get('RB')
+        n_slot_sym=int(kwargs.get('symbols_per_slot', 14))
 
 
         #N_RB_maxDL = 110
@@ -704,10 +721,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         r = np.zeros((N_RB, int(Nsymb)),complex);
         for i in range(0,int(Nsymb)):
             # get slot number & symbol number within the slot
-            ns=np.floor(i/14)
-            l=i%14
+            ns=np.floor(i/n_slot_sym)
+            l=i%n_slot_sym
 
-            c_init=np.mod((2**17*(14*ns+l+1)*(2*N_ID_cell+1)+2*N_ID_cell),2**31)
+            c_init=np.mod((2**17*(n_slot_sym*ns+l+1)*(2*N_ID_cell+1)+2*N_ID_cell),2**31)
             c=self.rnd3GPPGenerator(c_init=c_init, Mpn=2*N_RB)
             # create reference-signal sequence
             ones=np.ones(int(len(c)/2))
@@ -781,6 +798,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
 
         qam_type=self.QAM
         qam=np.array([],complex)
+        n_slot_sym=self._symbols_per_slot(BWP)
         dl=self.NRparameters(mu=BWP[0],BW=BW)
         Nsymb=int(BWP[1])
         RE=np.full((dl["Nsc"],Nsymb),None)
@@ -794,7 +812,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         k=np.arange(start,stop,2)
             
         for l in range(0,int(Nsymb)):
-            if l%14==2 :
+            if l%n_slot_sym==2 :
                 RE[k,l]=0
 
         # set PSS symbols to zero
@@ -919,6 +937,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             
             
             mu=BWP[n][0]
+            n_slot_sym=self._symbols_per_slot(BWP[n])
             dl=self.NRparameters(mu=mu,BW=BW) # get NR parameters
             N_ID_1 = 0 # physical-layer cell-identity group
             N_ID_2 = 0 # physical-layer identity within the group
@@ -936,7 +955,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             k=np.arange(start,stop,2)
             
             for l in range(0,int(Nsymb)):
-                if l%14==2 :
+                if l%n_slot_sym==2 :
                     DataSymbols_nnorm[k,l]=0
 
                     
@@ -1012,8 +1031,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 Bandwidth of carrier
             BWP : array of certain structure
                 Bandwidth part of corresponding carrier. [a,b,c,d]
-                where a=numerology,b=number of OFDM symbols, c=lowest used frequency of bandwidth in %
-                d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+                where a=numerology,b=total number of OFDM symbols in burst, c=lowest used
+                frequency of bandwidth in %, d=highest used frequency of bandwidth in %, 0=<c<d=<1.
+                Optional fifth field: symbols_per_slot in {12,14,16} (3GPP 12/14 + optional 16).
             osr : integer
                 Oversampling factor
             cnstl : array
@@ -1033,13 +1053,14 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         REs=[]
         for n in range(0,len(BWP)):
             mu=BWP[n][0]
+            n_slot_sym=self._symbols_per_slot(BWP[n])
             dl=self.NRparameters(mu=mu,BW=BW,osr=osr[n],gen=1)
             #N_RB_maxDL = 110  # largest downlink bandwidth (in Resource Blocks)
             N_ID_1 = 0  # physical-layer cell-identity group
             N_ID_2 = 0  # physical-layer identity within the group
             N_ID_cell = 3*N_ID_1 + N_ID_2 # cell identity
             Nsymb=int(BWP[n][1])
-            N_slots=np.ceil(Nsymb/(7*2**mu)) # get total number of slots to be generated (round up)
+            N_slots=np.ceil(Nsymb/n_slot_sym) # get total number of slots to be generated (round up)
 
             Nsym_cp2 = Nsymb - N_slots
             Nsamples = dl["Nofdm1"]*N_slots + dl["Nofdm2"]*Nsym_cp2 # get total number of samples
@@ -1053,21 +1074,22 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             RE[:start,:]=0
             RE[stop:,:]=0
             #RE=np.zeros((dl["Nsc"],Nsymb),complex)
-            symb_in_frame=int(2**mu*10*14)
+            symb_in_frame=int(2**mu*10*n_slot_sym)
             for i in range(0,int(np.ceil(Nsymb/symb_in_frame))):
                 if (Nsymb-i*symb_in_frame)>symb_in_frame:
                     NsymbInGrid=symb_in_frame
                 else:
                     NsymbInGrid=(Nsymb-i*symb_in_frame)
                 
-                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12) # DeModulation Reference Signals
+                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12,
+                    symbols_per_slot=n_slot_sym) # DeModulation Reference Signals
                 
                 # map DMRS
 
                 k=np.arange(start,stop,2)
             
                 for l in range(0,int(NsymbInGrid)):
-                    if l%14==2 :
+                    if l%n_slot_sym==2 :
 
                         RE[k,i*symb_in_frame+l]=r_DMRS[:,l]
                
@@ -1124,7 +1146,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             win_symbols=np.zeros((int(3*dl["NFFT"]),Nsymb),complex)
             # apply windowing to OFDM symbols
             for i in range(1,Nsymb+1):
-                    if (i==1 or (i%(7*2**mu))==1): # use first Tukey window
+                    if (i==1 or (i%n_slot_sym)==1): # use first Tukey window
                         win_symbols[:,i-1]=ext_symbols[:,i-1]*w_ofdm1
                     else: # use second Tukey window
                         win_symbols[:,i-1]=ext_symbols[:,i-1]*w_ofdm2to7
@@ -1135,8 +1157,8 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             sum_matrix[0,0:int(3*dl["NFFT"])]=win_symbols[:,-1] # place front-end OFDM symbol
 
             for i in range(0,Nsymb):
-                long_cp=np.floor(i/(7*2**mu)) # current slot (in samples)
-                short_cp=i-long_cp # current OFDM symbol in the slot
+                long_cp=np.floor(i/n_slot_sym) # current slot (in samples)
+                short_cp=i-long_cp*n_slot_sym # current OFDM symbol in the slot
                 i1=int(dl["Nofdm1"]+long_cp*dl["Nofdm1"]+short_cp*dl["Nofdm2"]+1) # start index
                 i2=int(dl["Nofdm1"]+long_cp*dl["Nofdm1"]+short_cp*dl["Nofdm2"]+3*dl["NFFT"]) # end index
                 sum_matrix[i+1,i1-1:i2]=win_symbols[:,i] # place symbol
@@ -1389,8 +1411,9 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         #    #sign=self.NRfilter(sign,BW,osr)
         for n in range(0,len(BWP)):
             mu=BWP[n][0]
+            n_slot_sym=self._symbols_per_slot(BWP[n])
             N_symb_TOT=int(BWP[n][1])
-            Nsym_cp1=np.ceil(N_symb_TOT/(7*2**mu)) 
+            Nsym_cp1=np.ceil(N_symb_TOT/n_slot_sym)
 
             
             # get various parameters related to input signal
@@ -1405,7 +1428,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 N_sampl=len(s)
             #if self.fil=="on":
             #    sign=self.NRfilter(mu,sign,BW,osr[n])
-            N_slots=np.floor(N_symb_TOT/14) # number of slots (integer)
+            N_slots=np.floor(N_symb_TOT/n_slot_sym) # number of slots (integer)
             N_ID_1=0    # physical-layer cell-identity group
             N_ID_2=0    # physical-layer identity within the group
             N_ID_cell=3*N_ID_1+N_ID_2 # cell identity
@@ -1443,10 +1466,10 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             # iterate through the OFDM symbols
             for index in range(0,int(N_symb_TOT)):
 
-                cp1=np.ceil(index/(7*2**mu)) 
+                cp1=np.floor(index/n_slot_sym)
 
-                cp2 = index -cp1
-                if index%(7*2**mu)==0:
+                cp2 = index - cp1*n_slot_sym
+                if index%n_slot_sym==0:
                     i1 = dl["Nofdm1"]*cp1 + dl["Nofdm2"]*cp2 + dl["Ncp1"] + FFTw_shift_1 + 1
                     i2 = dl["Nofdm1"]*cp1 + dl["Nofdm2"]*cp2 + dl["Ncp1"] + FFTw_shift_1 + dl["NFFT"]
                 else:
@@ -1458,7 +1481,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             # position (i.e. when CP is completely discarded)
             k=np.arange(0,dl["NFFT"])
             e = np.outer(np.exp(-1j*2*np.pi*k*FFTw_shift_2/dl["NFFT"]) ,np.ones((int(N_symb_TOT))))
-            for index in np.arange(0,int(N_symb_TOT),(7*2**mu)):
+            for index in np.arange(0,int(N_symb_TOT),n_slot_sym):
                 e[:, int(index)] = np.exp(-1j*2*np.pi*k*FFTw_shift_1/dl["NFFT"])
         
             # calculate FFT and apply compensation factor
@@ -1475,14 +1498,15 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             RE_id = np.ones((RE.shape),complex)
             start=int(np.floor(dl["RB"]*BWP[n][2])*12)
             stop=int(np.ceil(dl["RB"]*BWP[n][3])*12)
-            symb_in_frame=int(2**mu*10*14)
+            symb_in_frame=int(2**mu*10*n_slot_sym)
             for i in range(0,int(np.ceil(N_symb_TOT/symb_in_frame))):
                 if (N_symb_TOT-i*symb_in_frame)>symb_in_frame:
                     NsymbInGrid=symb_in_frame
                 else:
                     NsymbInGrid=(N_symb_TOT-i*symb_in_frame)
                 
-                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12) # DeModulation Reference Signals
+                r_DMRS=self.genDMRS(N_ID_cell=N_ID_cell,Nsymb=NsymbInGrid,RB=(stop-start)/12,
+                    symbols_per_slot=n_slot_sym) # DeModulation Reference Signals
                 
                 # map DMRS
                 #v_shift=N_ID_cell%6
@@ -1490,7 +1514,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
                 k=np.arange(start,stop,2)
             
                 for l in range(0,int(NsymbInGrid)):
-                    if l%14==2 :
+                    if l%n_slot_sym==2 :
 
                         RE_id[k,i*symb_in_frame+l]=r_DMRS[:,l]
                
@@ -1509,7 +1533,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             phi = np.angle(complex_ratios)
             #  unwrap phase of complex ratios at symbol #0 of each slot
             l=np.arange(0,N_symb_TOT,dtype=int)
-            l=l[l%14==2]
+            l=l[l%n_slot_sym==2]
             k1=np.arange(start,stop,2)
             for k in k1:
                 for i in  np.arange(1,l.size):
@@ -1525,7 +1549,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
             phi_avg = np.zeros((int(dl["Nsc"])))
 
             l=np.arange(0,N_symb_TOT,dtype=int)
-            l=l[l%14==2]
+            l=l[l%n_slot_sym==2]
             k1=np.arange(start,stop,2)
 
             for k in k1:
@@ -1602,6 +1626,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         
         Nsc,N_symb=cnstl.shape # get some info from constellation matrix dimensions
         mu=BWP[0]
+        n_slot_sym=self._symbols_per_slot(BWP)
         if dem.size ==0:
             return 0,0
         Nsc_rx, N_symb_rx = dem.shape
@@ -1624,7 +1649,7 @@ class NR_signal_generator(thesdk): #rtl,eldo,thesdk
         k=np.arange(start,stop,2)
             
         for l in range(0,int(N_symb)):
-            if l%14==2 :
+            if l%n_slot_sym==2 :
                 rxDataSymbols_nnorm[k,l]=0
                 refDataSymbols_nnorm[k,l]=0
         
