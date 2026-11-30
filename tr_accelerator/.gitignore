@@ -1,0 +1,9 @@
+comp/
+run/
+__pycache__/
+*.pyc
+*.fst
+*.ghw
+
+# the repository root ignores Makefile; the simulation flow Makefile is source
+!Makefile
